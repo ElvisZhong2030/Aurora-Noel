@@ -1,19 +1,18 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
-import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {makeTree,treeScale,treeOffset} from './tree.js';
-import {createLandscape} from './landscape.js';
+import {createBackdrop,WinterPass,createSnowfall} from './landscape.js';
 import {createAlbum} from './album.js';
 
 export function createStage(canvas,music,onHeading){
   const lite=new URLSearchParams(location.search).has('lite');
   const renderer=new T.WebGLRenderer({canvas,antialias:!lite,alpha:false,powerPreference:lite?'low-power':'high-performance'});
-  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+  renderer.autoClear=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.12,460);
   const controls=new OrbitControls(camera,canvas);
   controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.065;controls.rotateSpeed=.55;
@@ -25,15 +24,17 @@ export function createStage(canvas,music,onHeading){
   const moon=new T.DirectionalLight(0xa0dfff,1.92);moon.position.set(-8,6,-6);scene.add(moon);
   const warm=new T.DirectionalLight(0xffe1a6,1.9);warm.position.set(6,5,9);scene.add(warm);
   const fill=new T.DirectionalLight(0x69cba3,.77);fill.position.set(-6,3,7);scene.add(fill);
-  const land=createLandscape(scene,{lite}),tree=makeTree(scene,lite),album=createAlbum(scene,renderer,camera);
-  const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+  const backdrop=createBackdrop(lite),flakes=createSnowfall(lite),tree=makeTree(scene,lite),album=createAlbum(scene,renderer,camera);
+  flakes.scale.setScalar(treeScale);flakes.position.y=treeOffset;scene.add(flakes);
+  scene.fog=new T.Fog('#142b3b',37*treeScale,72*treeScale);
+  const composer=new EffectComposer(renderer);composer.addPass(new WinterPass(backdrop,scene,camera));
   const bloom=new UnrealBloomPass(new T.Vector2(600,400),.31,.49,.59);composer.addPass(bloom);
   const vignette=new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 uvv;void main(){uvv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D tDiffuse;varying vec2 uvv;void main(){vec4 c=texture2D(tDiffuse,uvv);float v=smoothstep(.2,.76,length(uvv-.5));gl_FragColor=vec4(c.rgb*(1.-.32*v),1.);}`});
   composer.addPass(vignette);composer.addPass(new OutputPass());
   let dpr=Math.min(devicePixelRatio,lite?1:1.45),initialFraming=true;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight,mobile=w<=700;
-    camera.aspect=w/h;camera.fov=40;
+    backdrop.resize(w,h);camera.aspect=w/h;camera.fov=40;
     if(initialFraming){camera.position.z=(mobile?Math.min(44,Math.max(40,19.7/camera.aspect)):29.5)*treeScale;controls.update();initialFraming=false;}
     const shift=mobile?0:w*.083;
     camera.setViewOffset(w,h,-shift,mobile?h*.095:-h*.005,w,h);camera.updateProjectionMatrix();
@@ -74,7 +75,7 @@ export function createStage(canvas,music,onHeading){
     frameId=requestAnimationFrame(animate);
     if(document.hidden){before=0;return;}
     const dt=before?Math.min(.09,(ms-before)/1000):.016;before=ms;elapsed+=dt;
-    controls.update();land.update(elapsed,dt,camera);tree.update(elapsed,dt,music.sample(),pressed||handOpen,floating,dpr,camera.aspect);album.update(elapsed,dt);
+    controls.update();backdrop.uniforms.time.value=elapsed;flakes.material.uniforms.time.value=elapsed;flakes.material.uniforms.pixels.value=dpr*treeScale;tree.update(elapsed,dt,music.sample(),pressed||handOpen,floating,dpr,camera.aspect);album.update(elapsed,dt);
     const heading=Math.round(controls.getAzimuthalAngle()*180/Math.PI);if(heading!==lastHeading){onHeading(heading);lastHeading=heading;}
     composer.render();
     if(++frames>45&&dt>.036)slow++;else slow=Math.max(0,slow-.25);
@@ -89,6 +90,6 @@ export function createStage(canvas,music,onHeading){
     if(f.pinched&&!handHeld)album.grab();
     if(!f.pinched&&handHeld)album.release();
     handHeld=f.pinched;
-  },dispose(){cancelHold();cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();land.dispose();env.dispose();
+  },dispose(){cancelHold();cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();backdrop.dispose();env.dispose();
     scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});bloom.dispose();vignette.dispose();composer.passes.at(-1).dispose();composer.dispose();renderer.dispose();}};
 }

@@ -1,18 +1,51 @@
 import * as THREE from 'three';
+import { winterPostcards } from './postcards.js';
 
 const DATABASE = 'aurora-christmas-album';
 const STORE = 'photos';
+// Initial azimuth, elevation and display scale of each winter print.
+const printSlots = Array.from({length:8},(_,i)=>[
+  i*2.399963+.53, (2.25+(i*7%9)*.6)*15/13.1, .47
+]);
 
 function openAlbum() {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: 'id' });
+    const request = indexedDB.open(DATABASE, 2);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+      db.createObjectStore('preferences');
+    };
     request.onsuccess = () => {
       const db = request.result;
       db.onversionchange = () => db.close();
       resolve(db);
     };
     request.onerror = () => reject(request.error);
+  });
+}
+
+async function seedPostcards(db) {
+  const key = 'winter-prints-initialized';
+  const initialized = await new Promise((resolve, reject) => {
+    const read = db.transaction('preferences').objectStore('preferences').get(key);
+    read.onsuccess = () => resolve(read.result);
+    read.onerror = () => reject(read.error);
+  });
+  if (initialized) return;
+  const postcards = await winterPostcards();
+  // A second tab may finish seeding while these JPEGs are encoding.
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(['preferences', STORE], 'readwrite');
+    const preferences = tx.objectStore('preferences');
+    const read = preferences.get(key);
+    read.onsuccess = () => {
+      if (read.result) return;
+      for (const row of postcards) tx.objectStore(STORE).put(row);
+      preferences.put(true, key);
+    };
+    tx.oncomplete = resolve;
+    tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -154,6 +187,7 @@ async function makePhoto(row, materials, renderer) {
     const home = new THREE.Vector3();
     return {
       id: row.id, name: row.name, url, group, home, width, height, placed: false,
+      print: row.postcard ? row.order : null,
       homeRotation: new THREE.Quaternion(),
       dispose() {
         group.removeFromParent();
@@ -194,6 +228,7 @@ export function createAlbum(scene, renderer, camera) {
   async function load() {
     if (loaded) return;
     db ??= await openAlbum();
+    await seedPostcards(db);
     const saved = await transaction(db, 'readonly', store => store.getAll());
     saved.sort((a, b) => a.order - b.order || a.id.localeCompare(b.id));
     const restored = [];
@@ -275,7 +310,7 @@ export function createAlbum(scene, renderer, camera) {
       const count = photos.length;
       if (!count) return;
       const tiers = Math.ceil(count / 12), perTier = Math.ceil(count / tiers);
-      const homeScale = Math.min(1, 3.8 / tiers);
+      const tierScale = Math.min(1, 3.8 / tiers);
       const blend = 1 - Math.exp(-10 * Math.min(Math.max(dt, 0), 0.1));
       const active = held ?? hovered;
       const azimuth = Math.atan2(camera.position.x, camera.position.z);
@@ -283,9 +318,12 @@ export function createAlbum(scene, renderer, camera) {
       for (let i = 0; i < count; i++) {
         const photo = photos[i], tier = Math.floor(i / perTier);
         const tierCount = Math.min(perTier, count - tier * perTier);
-        const angle = (i % perTier + 0.5 * tier) * 2 * Math.PI / tierCount + 0.38 + time * 0.025;
-        const y = tiers === 1 ? 5.3 + Math.sin(angle * 2) * 0.65 : 3.1 + 8.4 * tier / Math.max(2, tiers - 1);
-        photo.home.set(Math.sin(angle) * 8, y, Math.cos(angle) * 8);
+        const print = photo.print === null ? null : printSlots[photo.print];
+        const orbit = (i % perTier + 0.5 * tier) * 2 * Math.PI / tierCount + 0.38;
+        const angle = (print?.[0] ?? orbit) + time * 0.12;
+        const y = print?.[1] ?? (tiers === 1 ? 5.3 + Math.sin(angle * 2) * 0.65 : 3.1 + 8.4 * tier / Math.max(2, tiers - 1));
+        const homeScale = tierScale * (print?.[2] ?? 1);
+        photo.home.set(Math.sin(angle) * 8, y + .16*Math.sin(time*.92+i*1.3), Math.cos(angle) * 8);
         photo.homeScale = homeScale;
         tiltEuler.set(-0.035, 0.4 * Math.sin(angle - azimuth), 0.025 * Math.sin(angle + tier));
         photo.homeRotation.copy(camera.quaternion).multiply(tilt.setFromEuler(tiltEuler));
