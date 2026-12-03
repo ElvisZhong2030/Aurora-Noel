@@ -14,9 +14,9 @@ function foliage(rand) {
     vertices.push(...a,...b,...c);
     for(let i=0;i<3;i++) colors.push(color.r,color.g,color.b);
   }
-  const palettes=['#123430','#1d423b','#205047','#193d35','#285048','#12392f'].map(c=>new T.Color(c));
-  for(let row=0;row<31;row++) {
-    const h=row/32, reach=5.68*(1-h), count=Math.round(12+17*(1-h));
+  const palettes=['#123126','#1d4d36','#295a3b','#1d422b','#335e40','#12392f'].map(c=>new T.Color(c));
+  for(let row=0;row<44;row++) {
+    const h=row/45, reach=5.68*(1-h), count=Math.round(15+23*(1-h));
     for(let j=0;j<count;j++) {
       const angle=(j+rand()*.42)*TAU/count+row*1.41, len=reach*(.84+rand()*.18);
       for(let k=0;k<11;k++) {
@@ -62,12 +62,23 @@ function particleCloud(rand) {
   const material=new T.ShaderMaterial({uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`attribute vec4 params;attribute vec3 wander;uniform float clock,burst,floatMix,beat,pixelScale;uniform vec3 gold,accent;varying vec3 vColor;varying float vGlimmer;
     void main(){vec3 p=mix(position,wander+vec3(.7*sin(clock*.21+params.x),.6*sin(clock*.27+params.x),.6*cos(clock*.2+params.x)),floatMix);
-    p.xz*=1.+burst*(.62+.5*params.w); p.y+=burst*(p.y-5.)*.24;
+    // Follow a curved outward path into a volume that has no conical silhouette.
+    float flight=smoothstep(0.,1.,clamp(burst*(1.16-.16*params.w),0.,1.));
+    float azimuth=atan(position.z,position.x)+.64*sin(params.x);
+    float latitude=clamp((wander.y-9.)/7.,-1.,1.);
+    float reach=(2.+12.*sqrt(params.w))*sqrt(max(.04,1.-latitude*latitude));
+    float swirl=.24*sin(clock*.24+params.x)+.48*(1.-flight);
+    vec3 scattered=vec3(cos(azimuth+swirl)*reach,
+        1.3+.89*wander.y+.65*sin(clock*.55+params.x),
+        sin(azimuth+swirl)*reach*.73);
+    p=mix(p,scattered,flight);
+    p.y+=sin(flight*3.141593)*(.6+params.w);
     p=(p-vec3(0.,7.,0.))*(1.+beat*.014)+vec3(0.,7.,0.);vec4 mv=modelViewMatrix*vec4(p,1.);
     vGlimmer=(.66+.34*sin(clock*(.85+params.w*2.)+params.x))*(1.+beat*.55);
     vColor=params.z<.5?gold:params.z<1.5?accent:params.z<2.5?vec3(.94,.85,.65):vec3(.32,.68,.95);
-    gl_Position=projectionMatrix*mv;gl_PointSize=clamp(pixelScale*params.y*(.8+.25*vGlimmer)*(1.+beat*.12)/-mv.z,1.4,18.);}`,
-    fragmentShader:`varying vec3 vColor;varying float vGlimmer;void main(){vec2 p=gl_PointCoord-.5;float r=length(p)*2.;if(r>1.)discard;float core=exp(-8.*r*r),glow=exp(-3.4*r*r);gl_FragColor=vec4(vColor*(1.15+2.1*core)*vGlimmer,glow);}`});
+    vColor*=1.+flight*.48;
+    gl_Position=projectionMatrix*mv;gl_PointSize=clamp(pixelScale*(params.y+flight*(.42+1.4*params.w*params.w))*(.8+.25*vGlimmer)*(1.+beat*.12)/-mv.z,1.4,26.);}`,
+    fragmentShader:`varying vec3 vColor;varying float vGlimmer;void main(){vec2 p=gl_PointCoord-.5;float r=length(p)*2.;if(r>1.)discard;float core=exp(-14.*r*r),glow=exp(-4.7*r*r);float gleam=exp(-65.*min(abs(p.x),abs(p.y))-7.*r);gl_FragColor=vec4((vColor*(1.15+1.65*core)+.45*gleam)*vGlimmer,glow+.12*gleam);}`});
   return new T.Points(g,material);
 }
 function decorations(rand, kind) {
@@ -78,11 +89,17 @@ function decorations(rand, kind) {
   const band=new T.InstancedMesh(isBox?new T.BoxGeometry(1,1,1):new T.CylinderGeometry(.29,.35,.3,8),trim,600);
   const cross=isBox?new T.InstancedMesh(new T.BoxGeometry(1,1,1),trim,600):null;
   group.add(body,band);if(cross)group.add(cross);
-  const palette=(isBox?['#ab863c','#a34e42','#4d7975','#c6a66a']:['#9e2736','#b08946','#6e989b','#936e45','#3c7376']).map(c=>new T.Color(c));
+  const palette=(isBox?['#ab2637','#186944','#923243','#26715c','#cbba91']:['#b32138','#cf9c46','#b1c7c4','#a47e3f','#376a54']).map(c=>new T.Color(c));
   for(let i=0;i<600;i++){
     const h=1-Math.sqrt(.04+.96*rand()),a=(i*.61803398875+rand()*.016)*TAU,r=radius(h)*1.015;
-    const size=(.60+.65*rand())*(isBox?.29:.183)*(1-.36*h);
+    const cell=i*373%600, row=Math.floor(cell/60), slot=cell%60;
+    const size=isBox?(.33+rand()*.18)*(row>7?1.42:1):(.75+.8*rand())*.205*(1-.36*h);
     dummy.position.set(r*Math.cos(a),yFor(h),r*Math.sin(a));dummy.rotation.set(.12*Math.sin(a),a+.5,.12*Math.cos(a));dummy.scale.setScalar(size);dummy.updateMatrix();
+    if(isBox){
+      const theta=TAU*(slot+.47*(row%2))/60, radial=3.45+row*.49+Math.max(0,row-7)*.18+.17*Math.cos(theta*5);
+      dummy.position.set(radial*Math.cos(theta),size*.5-.075,radial*Math.sin(theta));
+      dummy.rotation.set(0,theta+.18*rand(),0);dummy.updateMatrix();
+    }
     body.setMatrixAt(i,dummy.matrix);body.setColorAt(i,palette[i%palette.length]);
     if(isBox){dummy.scale.set(size*.16,size*1.025,size*1.025);dummy.updateMatrix();band.setMatrixAt(i,dummy.matrix);dummy.scale.set(size*1.03,size*1.03,size*.15);dummy.updateMatrix();cross.setMatrixAt(i,dummy.matrix);}
     else{dummy.position.y+=size;dummy.updateMatrix();band.setMatrixAt(i,dummy.matrix);}
@@ -91,7 +108,7 @@ function decorations(rand, kind) {
 }
 function garland(){
   const line=[],colors=[],c=new T.Color('#b29650');
-  const world=t=>{const h=.026+.94*t,a=t*TAU*8+.8,r=5.82*(1-h)+.045;return [r*Math.cos(a),yFor(h)-.19*Math.sin(a*3),r*Math.sin(a)];};
+  const world=t=>{const h=.026+.94*t,a=t*TAU*6.4+.8,r=5.82*(1-h)+.045;return [r*Math.cos(a),yFor(h)-.11*Math.sin(a*2),r*Math.sin(a)];};
   for(let i=0;i<1400;i++){line.push(...world(i/1400),...world((i+1)/1400));colors.push(c.r,c.g,c.b,c.r,c.g,c.b);}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(line,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   const wire=new T.LineSegments(g,new T.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.61}));
@@ -114,16 +131,36 @@ export function makeTree(scene){
   }
   scene.add(rings);
   const u=particles.material.uniforms;
+  // Dither the opaque meshes as well as the transparent string lights.
+  // Keeping their depth rules avoids sorting artifacts among the needles.
+  const dissolve={value:0}, surfaces=new Set([star.material]);
+  solid.traverse(object=>{if(object.material)surfaces.add(object.material);});
+  for(const material of surfaces){
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.disintegration=dissolve;
+      shader.fragmentShader='uniform float disintegration;\n'+shader.fragmentShader.replace(
+        /void\s+main\s*\(\s*\)\s*\{/,
+        'void main(){if(disintegration>0. && fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))) < disintegration) discard;'
+      );
+    };
+  }
   function config(v){particles.geometry.setDrawRange(0,v.count);u.gold.value.set(v.gold);u.accent.value.set(v.accent);for(const mesh of gifts.children)mesh.count=v.gifts;for(const mesh of balls.children)mesh.count=v.balls;}
   config(base);
   return {config,update(t,dt,beat,burst,floatMode,height){
     const smooth=1-Math.exp(-dt*4);
-    u.clock.value=t;u.beat.value=beat;u.burst.value+=(Number(burst)-u.burst.value)*smooth;
+    u.clock.value=t;u.beat.value=beat;
+    const goal=Number(burst);
+    u.burst.value=T.MathUtils.damp(u.burst.value,goal,burst?6.5:4.7,dt);
+    if(Math.abs(u.burst.value-goal)<.001)u.burst.value=goal;
     u.floatMix.value+=(Number(floatMode)-u.floatMix.value)*smooth;
-    u.pixelScale.value=height*.175;lights.material.uniforms.pixelScale.value=height*.155;
-    const form=1-u.floatMix.value;solid.scale.setScalar(Math.max(.001,form));solid.visible=form>.015;
-    star.rotation.y=t*.39;star.scale.setScalar((1+beat*.1)*Math.max(.001,form));star.material.color.setScalar(1+beat*.65);beacon.intensity=(10+beat*32)*form;
-    rings.children.forEach((m,i)=>m.material.opacity=(.37+.13*Math.sin(t*1.25-i*.35))/(1+i*.55));
+    u.pixelScale.value=height*(.135+.043*u.burst.value);lights.material.uniforms.pixelScale.value=height*.155;
+    const form=1-u.floatMix.value;
+    dissolve.value=T.MathUtils.smoothstep(u.burst.value,.015,.68);
+    solid.scale.setScalar(Math.max(.001,form));solid.visible=form>.015&&dissolve.value<1;
+    star.visible=solid.visible;star.rotation.y=t*.39;star.scale.setScalar((1+beat*.1)*Math.max(.001,form));
+    star.material.color.setScalar(2.2+beat*.65);beacon.intensity=(10+beat*32)*form*(1-dissolve.value);
+    rings.visible=dissolve.value<1;
+    rings.children.forEach((m,i)=>m.material.opacity=(1-dissolve.value)*(.37+.13*Math.sin(t*1.25-i*.35))/(1+i*.55));
   }};
 }
 export {base as defaults};

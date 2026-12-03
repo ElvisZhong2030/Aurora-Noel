@@ -42,14 +42,32 @@ export function createStage(canvas,music,onHeading){
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   let pressed=false,handOpen=false,floating=false,handHeld=false,handVisible=false,elapsed=0,before=0,lastHeading=-10,slow=0,frames=0,frameId;
   const active=new Set(),events=new AbortController(),opt={signal:events.signal};
+  let pendingHold=null;
+  function cancelHold(){
+    if(pendingHold)clearTimeout(pendingHold.timer);
+    pendingHold=null;pressed=false;
+  }
   function aim(e){const rect=canvas.getBoundingClientRect();return album.aim((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2,e.pointerType==='touch'?'touch':'mouse');}
-  canvas.addEventListener('pointerdown',e=>{if(e.button!==0)return;const hit=aim(e);active.add(e.pointerId);
-    if(hit&&active.size===1){album.grab();}pressed=!hit&&active.size===1;},opt);
-  const release=e=>{active.delete(e.pointerId);pressed=false;album.release();if(e.pointerType==='touch')album.clearAim();};
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    cancelHold();active.add(e.pointerId);
+    if(active.size>1){album.release();return;}
+    if(aim(e)){album.grab();return;}
+    pendingHold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
+      pendingHold=null;pressed=true;
+    },220)};
+  },opt);
+  const release=e=>{if(!active.delete(e.pointerId))return;cancelHold();album.release();if(e.pointerType==='touch')album.clearAim();};
   window.addEventListener('pointerup',release,opt);window.addEventListener('pointercancel',release,opt);
-  canvas.addEventListener('pointermove',e=>{if(!active.size&&e.pointerType!=='touch')canvas.style.cursor=aim(e)?'zoom-in':'grab';},opt);
+  canvas.addEventListener('lostpointercapture',release,opt);
+  canvas.addEventListener('pointermove',e=>{
+    if(pendingHold?.id===e.pointerId&&Math.hypot(e.clientX-pendingHold.x,e.clientY-pendingHold.y)>7)cancelHold();
+    if(!active.size&&e.pointerType!=='touch')canvas.style.cursor=aim(e)?'zoom-in':'grab';
+  },opt);
   canvas.addEventListener('pointerleave',()=>album.clearAim(),opt);
-  window.addEventListener('blur',()=>{active.clear();pressed=false;album.release();album.clearAim();},opt);
+  function resetInput(){active.clear();cancelHold();album.release();album.clearAim();}
+  window.addEventListener('blur',resetInput,opt);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput();},opt);
   function animate(ms){
     frameId=requestAnimationFrame(animate);
     if(document.hidden){before=0;return;}
@@ -69,6 +87,6 @@ export function createStage(canvas,music,onHeading){
     if(f.pinched&&!handHeld)album.grab();
     if(!f.pinched&&handHeld)album.release();
     handHeld=f.pinched;
-  },dispose(){cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();land.dispose();env.dispose();
+  },dispose(){cancelHold();cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();land.dispose();env.dispose();
     scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});bloom.dispose();vignette.dispose();composer.passes.at(-1).dispose();composer.dispose();renderer.dispose();}};
 }
