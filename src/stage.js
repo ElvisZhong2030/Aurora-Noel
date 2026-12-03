@@ -54,7 +54,7 @@ export function createStage(canvas,music,onHeading){
     if(active.size>1){album.release();return;}
     if(aim(e)){album.grab();return;}
     pendingHold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
-      pendingHold=null;pressed=true;
+      pressed=true;
     },220)};
   },opt);
   const release=e=>{if(!active.delete(e.pointerId))return;cancelHold();album.release();if(e.pointerType==='touch')album.clearAim();};
