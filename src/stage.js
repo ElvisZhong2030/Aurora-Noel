@@ -6,7 +6,7 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {makeTree} from './tree.js';
+import {makeTree,treeScale,treeOffset} from './tree.js';
 import {createLandscape} from './landscape.js';
 import {createAlbum} from './album.js';
 
@@ -18,26 +18,28 @@ export function createStage(canvas,music,onHeading){
   const controls=new OrbitControls(camera,canvas);
   controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.065;controls.rotateSpeed=.55;
   controls.minDistance=22;controls.maxDistance=58;controls.minPolarAngle=1.11;controls.maxPolarAngle=1.61;
-  controls.target.set(0,8,0);camera.position.set(0,9.9,36.5);controls.update();
-  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),env=pmrem.fromScene(room,.045);
-  scene.environment=env.texture;scene.environmentIntensity=.7;room.dispose();pmrem.dispose();
-  scene.add(new T.HemisphereLight(0xc2deed,0x314845,1.45));
-  const moon=new T.DirectionalLight(0xc4e3ff,1.75);moon.position.set(-10,18,6);scene.add(moon);
-  const warm=new T.DirectionalLight(0xf3c383,1.15);warm.position.set(8,10,14);scene.add(warm);
-  const land=createLandscape(scene,{lite}),tree=makeTree(scene),album=createAlbum(scene,renderer,camera);
+  controls.target.set(0,.74*treeScale+treeOffset,0);camera.position.set(0,3.45*treeScale+treeOffset,29.5*treeScale);controls.update();
+  const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),env=pmrem.fromScene(room,.032);
+  scene.environment=env.texture;scene.environmentIntensity=.39;room.dispose();pmrem.dispose();
+  scene.add(new T.HemisphereLight(0xb0e2f4,0x323b36,1.23));
+  const moon=new T.DirectionalLight(0xa0dfff,1.92);moon.position.set(-8,6,-6);scene.add(moon);
+  const warm=new T.DirectionalLight(0xffe1a6,1.9);warm.position.set(6,5,9);scene.add(warm);
+  const fill=new T.DirectionalLight(0x69cba3,.77);fill.position.set(-6,3,7);scene.add(fill);
+  const land=createLandscape(scene,{lite}),tree=makeTree(scene,lite),album=createAlbum(scene,renderer,camera);
   const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
-  const bloom=new UnrealBloomPass(new T.Vector2(600,400),.34,.36,.9);composer.addPass(bloom);
+  const bloom=new UnrealBloomPass(new T.Vector2(600,400),.31,.49,.59);composer.addPass(bloom);
   const vignette=new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 uvv;void main(){uvv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D tDiffuse;varying vec2 uvv;void main(){vec4 c=texture2D(tDiffuse,uvv);float v=smoothstep(.2,.76,length(uvv-.5));gl_FragColor=vec4(c.rgb*(1.-.32*v),1.);}`});
   composer.addPass(vignette);composer.addPass(new OutputPass());
-  let dpr=Math.min(devicePixelRatio,lite?1:1.55),pixelHeight=0;
+  let dpr=Math.min(devicePixelRatio,lite?1:1.45),initialFraming=true;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight,mobile=w<=700;
-    camera.aspect=w/h;camera.fov=mobile?49:38;
-    const shift=mobile?0:Math.min(w*.105,150);
-    camera.setViewOffset(w,h,-shift,mobile?-h*.015:0,w,h);camera.updateProjectionMatrix();
+    camera.aspect=w/h;camera.fov=40;
+    if(initialFraming){camera.position.z=(mobile?Math.min(44,Math.max(40,19.7/camera.aspect)):29.5)*treeScale;controls.update();initialFraming=false;}
+    const shift=mobile?0:w*.083;
+    camera.setViewOffset(w,h,-shift,mobile?h*.095:-h*.005,w,h);camera.updateProjectionMatrix();
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);composer.setPixelRatio(dpr);composer.setSize(w,h);
     if(lite)bloom.setSize(w*dpr*.55,h*dpr*.55);
-    pixelHeight=h*dpr;
+
   }
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   let pressed=false,handOpen=false,floating=false,handHeld=false,handVisible=false,elapsed=0,before=0,lastHeading=-10,slow=0,frames=0,frameId;
@@ -72,7 +74,7 @@ export function createStage(canvas,music,onHeading){
     frameId=requestAnimationFrame(animate);
     if(document.hidden){before=0;return;}
     const dt=before?Math.min(.09,(ms-before)/1000):.016;before=ms;elapsed+=dt;
-    controls.update();land.update(elapsed,dt,camera);tree.update(elapsed,dt,music.sample(),pressed||handOpen,floating,pixelHeight);album.update(elapsed,dt);
+    controls.update();land.update(elapsed,dt,camera);tree.update(elapsed,dt,music.sample(),pressed||handOpen,floating,dpr,camera.aspect);album.update(elapsed,dt);
     const heading=Math.round(controls.getAzimuthalAngle()*180/Math.PI);if(heading!==lastHeading){onHeading(heading);lastHeading=heading;}
     composer.render();
     if(++frames>45&&dt>.036)slow++;else slow=Math.max(0,slow-.25);

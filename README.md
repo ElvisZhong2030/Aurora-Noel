@@ -40,7 +40,7 @@ npm run build
 
 | 文件 | 职责 |
 | --- | --- |
-| src/stage.js、tree.js、landscape.js | 相机、后期、树形、装饰、极光、地形、飘雪 |
+| src/stage.js、tree.js、original-tree.js、landscape.js | 相机、后期、树形、装饰、极光、地形、飘雪 |
 | src/album.js | IndexedDB、图片解码、独立 PMREM 反射环境、相框定位 |
 | src/audio.js | 原创合成音乐、外链回退与频谱分析 |
 | src/hands.js、hand-worker.js、hand-gestures.js | 摄像头生命周期、本地模型与手势过滤 |
@@ -50,3 +50,7 @@ npm run build
 托管页面的摄像头要求 HTTPS 或 localhost。独立文件模式取决于浏览器的本地文件权限策略。运行三维场景需要 WebGL 2。60 fps 为目标，实际表现取决于分辨率、GPU、相册规模与手势推理负载。
 
 第三方资源来源和许可见 `public/licenses/`。
+
+## 移植来源
+
+圣诞树直接采用 aurora-noel.pages.dev 的授权场景模块。original-tree.js 包含原版树枝、针叶、灯带、树顶星、礼盒、彩球、粒子着色器和动画。tree.js 负责场景坐标、界面配置以及长按末段的纯粒子显示。原始构建文件名和哈希记录在 public/licenses/NOTICES.txt。
