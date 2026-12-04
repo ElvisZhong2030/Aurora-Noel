@@ -121,7 +121,25 @@ function makeFrameMaterials(renderer) {
   const polish = new THREE.MeshStandardMaterial({
     color: 0xfdebc9, metalness: 1, roughness: 0.095, envMap: env.texture,
   });
-  return { satin, polish, dispose() { satin.dispose(); polish.dispose(); roughnessMap.dispose(); env.dispose(); } };
+  const backing = new THREE.MeshStandardMaterial({
+    color: 0x292e34, metalness: .92, roughness: .3, envMap: env.texture, envMapIntensity: 1.7,
+  });
+  // Engraved six-arm snowflake on the reverse, visible halfway through the turn.
+  const strokes = [];
+  for (let arm = 0; arm < 6; arm++) {
+    const angle = arm * Math.PI / 3, x = Math.sin(angle), y = Math.cos(angle);
+    strokes.push(0, 0, 0, x*.135, y*.135, 0);
+    for (const side of [-1, 1]) {
+      strokes.push(x*.086, y*.086, 0, x*.114 + side*y*.036, y*.114 - side*x*.036, 0);
+    }
+  }
+  const engraving = new THREE.BufferGeometry();
+  engraving.setAttribute('position', new THREE.Float32BufferAttribute(strokes, 3));
+  const ink = new THREE.LineBasicMaterial({color: 0xad9471, transparent: true, opacity: .75});
+  return { satin, polish, backing, engraving, ink, dispose() {
+    satin.dispose(); polish.dispose(); backing.dispose(); engraving.dispose(); ink.dispose();
+    roughnessMap.dispose(); env.dispose();
+  } };
 }
 
 // Sweep a stepped metal profile around a rectangular opening. Each segment
@@ -183,15 +201,22 @@ async function makePhoto(row, materials, renderer) {
       [0.045, 0.047], [0.035, 0.065], [0.012, 0.067], [-0.006, 0.012],
     ]), materials.polish);
     const group = new THREE.Group();
-    group.add(picture, satin, rim);
+    const pivot = new THREE.Group();
+    const back = new THREE.Mesh(new THREE.BoxGeometry(width + .25, height + .25, .115), materials.backing);
+    back.position.z = -.0625;
+    const stamp = new THREE.LineSegments(materials.engraving, materials.ink);
+    stamp.scale.setScalar(Math.min(width, height) / 1.159);
+    stamp.position.z = -.122;
+    pivot.add(picture, satin, rim, back, stamp);
+    group.add(pivot);
     const home = new THREE.Vector3();
     return {
       id: row.id, name: row.name, url, group, home, width, height, placed: false,
-      print: row.postcard ? row.order : null,
+      pivot, flipTime: 1, print: row.postcard ? row.order : null,
       homeRotation: new THREE.Quaternion(),
       dispose() {
         group.removeFromParent();
-        for (const mesh of group.children) mesh.geometry.dispose();
+        for (const mesh of [picture, satin, rim, back]) mesh.geometry.dispose();
         texture.dispose(); material.dispose(); URL.revokeObjectURL(url);
       },
     };
@@ -203,7 +228,8 @@ async function makePhoto(row, materials, renderer) {
 
 export function createAlbum(scene, renderer, camera) {
   let photos = [], materials, db, loaded = false, disposed = false;
-  let hovered = null, aimed = null, held = null, input = 'mouse';
+  let hovered = null, aimed = null, held = null, pinned = null, lastActive = null, input = 'mouse';
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let queue = Promise.resolve();
   const cursor = new THREE.Vector2(), ray = new THREE.Raycaster();
   const forward = new THREE.Vector3(), target = new THREE.Vector3(), screenOffset = new THREE.Vector3();
@@ -297,12 +323,15 @@ export function createAlbum(scene, renderer, camera) {
         if (aimed === photo) aimed = null;
         if (hovered === photo) hovered = null;
         if (held === photo) held = null;
+        if (pinned === photo) pinned = null;
+        if (lastActive === photo) lastActive = null;
         photos = photos.filter(p => p !== photo);
         photo.dispose();
       }
       return rows();
     }),
     aim,
+    tap() { pinned = aimed === pinned ? null : aimed; },
     grab() { if (!held) held = aimed; return Boolean(held); },
     release() { held = null; },
     clearAim() { hovered = aimed = null; },
@@ -311,8 +340,10 @@ export function createAlbum(scene, renderer, camera) {
       if (!count) return;
       const tiers = Math.ceil(count / 12), perTier = Math.ceil(count / tiers);
       const tierScale = Math.min(1, 3.8 / tiers);
-      const blend = 1 - Math.exp(-10 * Math.min(Math.max(dt, 0), 0.1));
-      const active = held ?? hovered;
+      const blend = 1 - Math.exp(-5.6 * dt), turnBlend = 1 - Math.exp(-9 * dt);
+      const active = held ?? pinned ?? hovered;
+      if (active && active !== lastActive && !reducedMotion.matches) active.flipTime = 0;
+      lastActive = active;
       const azimuth = Math.atan2(camera.position.x, camera.position.z);
       camera.getWorldDirection(forward);
       for (let i = 0; i < count; i++) {
@@ -339,9 +370,10 @@ export function createAlbum(scene, renderer, camera) {
           scale *= 1.3;
           const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
           // Fit portrait screens as well as wide windows, leaving breathing room.
-          const distance = Math.max(5, scale * (photo.height + 0.3) / (1.12 * tanHalfFov),
+          const distance = Math.max(5.4, scale * (photo.height + 0.3) / (1.12 * tanHalfFov),
             scale * (photo.width + 0.3) / (1.32 * tanHalfFov * camera.aspect));
           target.copy(camera.position).addScaledVector(forward, distance);
+          target.add(screenOffset.set(.1, -.14, 0).applyQuaternion(camera.quaternion));
           if (held && input === 'hand') {
             screenOffset.set(cursor.x * 0.24 * distance * tanHalfFov * camera.aspect,
               cursor.y * 0.24 * distance * tanHalfFov, 0).applyQuaternion(camera.quaternion);
@@ -350,7 +382,12 @@ export function createAlbum(scene, renderer, camera) {
         }
         group.position.lerp(target, blend);
         group.scale.setScalar(THREE.MathUtils.lerp(group.scale.x, scale, blend));
-        group.quaternion.slerp(photo === active ? camera.quaternion : photo.homeRotation, blend);
+        group.quaternion.slerp(photo === active ? camera.quaternion : photo.homeRotation, turnBlend);
+        if (photo.flipTime < 1) {
+          photo.flipTime = reducedMotion.matches ? 1 : Math.min(1, photo.flipTime + dt / .76);
+          photo.pivot.rotation.y = photo.flipTime < 1
+            ? 2 * Math.PI * THREE.MathUtils.smoothstep(photo.flipTime, 0, 1) : 0;
+        }
       }
     },
     dispose() {

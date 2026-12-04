@@ -51,7 +51,8 @@ export function createStage(canvas,music,onHeading){
     active.add(e.pointerId);
     if(active.size>1){pressed=false;album.release();return;}
     const hit=aim(e);
-    if(hit)album.grab();
+    if(e.pointerType==='touch')album.tap();
+    else if(hit)album.grab();
     pressed=e.pointerType!=='touch'||!hit;
   },opt);
   const release=e=>{if(!active.delete(e.pointerId))return;pressed=false;album.release();if(e.pointerType==='touch')album.clearAim();};

@@ -273,7 +273,7 @@ function Kx(i, t) {
   function m(p) {
     (!g || ["particles", "primary", "accent"].some((E) => g[E] !== p[E])) && (x && (e.remove(x), x.geometry.dispose(), x.material.dispose()), x = yo(Xx(p.particles, p)), e.add(x)), (!g || ["boxes", "bells", "box1", "box2", "bellColor"].some((E) => g[E] !== p[E])) && f.update(p), g = { ...p };
   }
-  return m(t), { root: e, update: m, frame({ time: p, dt: E, spread: M, burstWidth: T, floating: R, audio: A, pixels: C, spin: L }) {
+  return m(t), { root: e, update: m, frame({ time: p, dt: E, spread: M, burstWidth: T, particleWidth = T, floating: R, audio: A, pixels: C, spin: L }) {
     L !== false && R < 0.05 && (e.rotation.y += E * 0.12), n.visible = R < 0.98;
     const b = Math.max(1e-3, 1 - R);
     n.scale.setScalar(b), n.position.y = (1 - b) * -0.45, l.value = yn.smoothstep(M, 0.04, 0.61), c.visible = l.value < 1;
@@ -284,7 +284,7 @@ function Kx(i, t) {
       N.time.value = p, N.pixels.value = C, N.audio.value = A;
     }
     const P = x.material.uniforms;
-    P.spread.value = M, P.floating.value = R, P.burstWidth.value = T;
+    P.spread.value = M, P.floating.value = R, P.burstWidth.value = particleWidth;
   } };
 }
 function eg() {
