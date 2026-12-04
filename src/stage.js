@@ -15,8 +15,8 @@ export function createStage(canvas,music,onHeading){
   renderer.autoClear=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.12,460);
   const controls=new OrbitControls(camera,canvas);
-  controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.065;controls.rotateSpeed=.55;
-  controls.minDistance=22;controls.maxDistance=58;controls.minPolarAngle=1.11;controls.maxPolarAngle=1.61;
+  controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.085;controls.rotateSpeed=1;
+  controls.minDistance=8*treeScale;controls.maxDistance=45*treeScale;controls.minPolarAngle=.55;controls.maxPolarAngle=Math.PI*.55;
   controls.target.set(0,.74*treeScale+treeOffset,0);camera.position.set(0,3.45*treeScale+treeOffset,29.5*treeScale);controls.update();
   const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),env=pmrem.fromScene(room,.032);
   scene.environment=env.texture;scene.environmentIntensity=.39;room.dispose();pmrem.dispose();
@@ -45,36 +45,30 @@ export function createStage(canvas,music,onHeading){
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   let pressed=false,handOpen=false,floating=false,handHeld=false,handVisible=false,elapsed=0,before=0,lastHeading=-10,slow=0,frames=0,frameId;
   const active=new Set(),events=new AbortController(),opt={signal:events.signal};
-  let pendingHold=null;
-  function cancelHold(){
-    if(pendingHold)clearTimeout(pendingHold.timer);
-    pendingHold=null;pressed=false;
-  }
   function aim(e){const rect=canvas.getBoundingClientRect();return album.aim((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2,e.pointerType==='touch'?'touch':'mouse');}
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
-    cancelHold();active.add(e.pointerId);
-    if(active.size>1){album.release();return;}
-    if(aim(e)){album.grab();return;}
-    pendingHold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{
-      pressed=true;
-    },220)};
+    active.add(e.pointerId);
+    if(active.size>1){pressed=false;album.release();return;}
+    const hit=aim(e);
+    if(hit)album.grab();
+    pressed=e.pointerType!=='touch'||!hit;
   },opt);
-  const release=e=>{if(!active.delete(e.pointerId))return;cancelHold();album.release();if(e.pointerType==='touch')album.clearAim();};
+  const release=e=>{if(!active.delete(e.pointerId))return;pressed=false;album.release();if(e.pointerType==='touch')album.clearAim();};
   window.addEventListener('pointerup',release,opt);window.addEventListener('pointercancel',release,opt);
   canvas.addEventListener('lostpointercapture',release,opt);
   canvas.addEventListener('pointermove',e=>{
-    if(pendingHold?.id===e.pointerId&&Math.hypot(e.clientX-pendingHold.x,e.clientY-pendingHold.y)>7)cancelHold();
+
     if(!active.size&&e.pointerType!=='touch')canvas.style.cursor=aim(e)?'zoom-in':'grab';
   },opt);
   canvas.addEventListener('pointerleave',()=>album.clearAim(),opt);
-  function resetInput(){active.clear();cancelHold();album.release();album.clearAim();}
+  function resetInput(){active.clear();pressed=false;album.release();album.clearAim();}
   window.addEventListener('blur',resetInput,opt);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput();},opt);
   function animate(ms){
     frameId=requestAnimationFrame(animate);
     if(document.hidden){before=0;return;}
-    const dt=before?Math.min(.09,(ms-before)/1000):.016;before=ms;elapsed+=dt;
+    const dt=before?Math.min(.14,Math.max(0,(ms-before)/1000)):1/60;before=ms;elapsed+=dt;
     controls.update();backdrop.uniforms.time.value=elapsed;flakes.material.uniforms.time.value=elapsed;flakes.material.uniforms.pixels.value=dpr*treeScale;tree.update(elapsed,dt,music.sample(),pressed||handOpen,floating,dpr,camera.aspect);album.update(elapsed,dt);
     const heading=Math.round(controls.getAzimuthalAngle()*180/Math.PI);if(heading!==lastHeading){onHeading(heading);lastHeading=heading;}
     composer.render();
@@ -90,6 +84,6 @@ export function createStage(canvas,music,onHeading){
     if(f.pinched&&!handHeld)album.grab();
     if(!f.pinched&&handHeld)album.release();
     handHeld=f.pinched;
-  },dispose(){cancelHold();cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();backdrop.dispose();env.dispose();
+  },dispose(){cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();backdrop.dispose();env.dispose();
     scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});bloom.dispose();vignette.dispose();composer.passes.at(-1).dispose();composer.dispose();renderer.dispose();}};
 }

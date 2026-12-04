@@ -28,7 +28,8 @@ export function makeTree(scene, lite) {
     config(c) { tree.update(settings(c)); },
     update(time,dt,beat,hold,floatMode,pixels,aspect) {
       spread=MathUtils.damp(spread,Number(hold),hold?7.6:5.9,dt);
-      if (Math.abs(Number(hold)-spread)<.0007) spread=Number(hold);
+      if (hold && spread>.999) spread=1;
+      if (!hold && spread<.0007) spread=0;
       floating=MathUtils.damp(floating,Number(floatMode),2.8,dt);
       amplitude=MathUtils.damp(amplitude,beat,6,dt);
       tree.frame({time,dt,spread,burstWidth:MathUtils.clamp(aspect*.81,.43,1),
