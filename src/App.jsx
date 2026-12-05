@@ -5,11 +5,13 @@ import {startHands} from './hands.js';
 import {defaults} from './tree.js';
 import {Icon} from './Icons.jsx';
 import {Cover} from './Cover.jsx';
+import {Prelude} from './Prelude.jsx';
 const scenes=[['tree','tree','圣诞树'],['float','spark','星光漂浮']];
 const emptyHand={visible:false,pinched:false,palm:false,fist:false};
 function Button({icon,label,onClick,className='',...rest}){return <button className={'icon-btn '+className} title={label} aria-label={label} onClick={onClick} {...rest}><Icon name={icon}/></button>;}
 function Range({label,value,min,max,step=1,onChange}){return <label className="range"><span>{label}<output>{value.toLocaleString('en-US')}</output></span><input type="range" min={min} max={max} step={step} value={value} style={{'--pct':(value-min)/(max-min)*100+'%'}} onChange={e=>onChange(+e.target.value)}/></label>;}
 export default function App(){
+  const [opening,setOpening]=useState(true);
   const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),cursor=useRef(),compass=useRef(),upload=useRef(),camSession=useRef(),timer=useRef();
   const [mode,setMode]=useState('tree'),[cfg,setCfg]=useState(defaults),[panel,setPanel]=useState(''),[rows,setRows]=useState([]),[notice,setNotice]=useState(''),[fatal,setFatal]=useState(''),[busy,setBusy]=useState(false);
   const [track,setTrack]=useState({playing:false,title:'极夜序曲',english:'Arctic Nocturne'}),[address,setAddress]=useState('');
@@ -41,7 +43,7 @@ export default function App(){
   async function add(files){if(!files?.length||!stage.current)return;setBusy(true);try{const r=await stage.current.album.add(files);setRows(r);msg('照片已保存到本机相册');}catch(e){msg('添加失败 · '+e.message);}finally{setBusy(false);if(upload.current)upload.current.value='';}}
   const audioAction=fn=>{Promise.resolve().then(()=>sound.current?.[fn]()).catch(e=>msg(e.message));};
   const full=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();if(p)p.catch(()=>msg('此浏览器未开放全屏功能'));else msg('此浏览器未开放全屏功能');};
-  return <main>
+  return <main className={opening && !fatal ? 'has-prelude' : ''}>
     <canvas ref={canvas} className="world" aria-label="可旋转和缩放的三维极光圣诞树"/>
     <div className="shade"/><div className="grain"/>
     <header><div className="brand"><span className="brandmark"><Icon name="star" size={27}/></span><span>极光观测站<small>AURORA OBSERVATORY</small></span></div>
@@ -70,5 +72,6 @@ export default function App(){
     <footer><div className="status"><i/>{ready?'场景实时渲染':fatal?'场景未启动':'正在点亮星光'}</div><div className="hints"><span><Icon name="orbit"/>拖动旋转</span><span><Icon name="zoom"/>滚轮 / 双指缩放</span><span><Icon name="spark"/>按住绽放</span></div><div className="signature">AURORA NOËL</div></footer>
     <div ref={cursor} className="hand-cursor"/>{notice&&<div role="status" className="toast">{notice}</div>}
     {fatal&&<div className="failure"><h2>场景暂未启动</h2><p>{fatal}</p><a href="?lite">打开低配模式</a></div>}
+    {opening&&!fatal&&<Prelude onEnter={()=>setOpening(false)}/>}
   </main>;
 }
