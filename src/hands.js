@@ -5,6 +5,8 @@ const assets = {
   sdk: ['vision_bundle.mjs', 'text/javascript'],
   loader: ['vision_wasm_nosimd_internal.js', 'text/javascript'],
   wasm: ['vision_wasm_nosimd_internal.wasm', 'application/wasm'],
+  simdLoader: ['vision_wasm_internal.js', 'text/javascript'],
+  simdWasm: ['vision_wasm_internal.wasm', 'application/wasm'],
   model: ['hand_landmarker.task', 'application/octet-stream'],
 };
 
@@ -153,12 +155,23 @@ export async function startHands(video, { onFrame, onStatus = () => {}, onError 
     assertActive();
     status('载入本地手势模型');
     const sdk = assetUrl('sdk', urls);
-    const files = { wasmLoaderPath: assetUrl('loader', urls), wasmBinaryPath: assetUrl('wasm', urls) };
     const response = await fetch(assetUrl('model', urls), { signal: session.signal });
     if (!response.ok) throw new Error('本地手势模型读取失败。');
     const model = await response.arrayBuffer();
     assertActive();
-    detector = await createDetector({ sdk, files, model }, session.signal);
+    const loadDetector = simd => createDetector({ sdk, model, files: {
+      wasmLoaderPath: assetUrl(simd ? 'simdLoader' : 'loader', urls),
+      wasmBinaryPath: assetUrl(simd ? 'simdWasm' : 'wasm', urls),
+    } }, session.signal);
+    // The same v128 feature probe used by this version of MediaPipe.
+    const simdAvailable = WebAssembly.validate(Uint8Array.of(
+      0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11
+    ));
+    if (simdAvailable) {
+      try { detector = await loadDetector(true); }
+      catch (error) { if (session.signal.aborted) throw error; }
+    }
+    detector ??= await loadDetector(false);
     if (stopped) detector.close();
     assertActive();
     status('等待手掌进入画面');

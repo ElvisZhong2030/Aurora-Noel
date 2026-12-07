@@ -13,6 +13,8 @@ if (digest !== 'fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
 }
 for (const path of [
   'vision_bundle.mjs',
+  'wasm/vision_wasm_internal.js',
+  'wasm/vision_wasm_internal.wasm',
   'wasm/vision_wasm_nosimd_internal.js',
   'wasm/vision_wasm_nosimd_internal.wasm',
 ]) {

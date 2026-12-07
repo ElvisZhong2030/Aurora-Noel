@@ -15,7 +15,7 @@ for(const [tag,path] of html.matchAll(/<link\s+rel="stylesheet"[^>]*href="([^"]+
   html=html.replace(tag,()=>'<style>'+css+'</style>');
 }
 const embedded=[];
-for(const [id,file] of Object.entries({sdk:'vision_bundle.mjs',loader:'vision_wasm_nosimd_internal.js',wasm:'vision_wasm_nosimd_internal.wasm',model:'hand_landmarker.task'})){
+for(const [id,file] of Object.entries({sdk:'vision_bundle.mjs',loader:'vision_wasm_nosimd_internal.js',wasm:'vision_wasm_nosimd_internal.wasm',simdLoader:'vision_wasm_internal.js',simdWasm:'vision_wasm_internal.wasm',model:'hand_landmarker.task'})){
   const data=await readFile(join(dist,'hands',file));
   embedded.push('<script type="application/octet-stream" id="hands-'+id+'">'+data.toString('base64')+'</script>');
 }
