@@ -163,22 +163,25 @@ export async function startHands(video, { onFrame, onStatus = () => {}, onError 
     assertActive();
     status('等待手掌进入画面');
 
-    let previousTime = -1, previousStart = -Infinity;
+    let previousFrame = -1, busy = false;
     async function loop(now) {
       if (stopped) return;
+      raf = requestAnimationFrame(loop);
+      if (busy || document.hidden || video.readyState < 2) return;
+      // currentTime can advance between camera frames. Use the decoded frame
+      // counter when available, including while the preview panel is folded.
+      const frame = video.getVideoPlaybackQuality?.().totalVideoFrames || video.currentTime;
+      if (frame === previousFrame) return;
+      previousFrame = frame;
+      busy = true;
       try {
-        if (!document.hidden && video.readyState >= 2 && video.currentTime !== previousTime && now - previousStart >= 30) {
-          previousTime = video.currentTime;
-          previousStart = now;
-          const { image, world } = await detector.detect(video, now);
-          if (stopped) return;
-          const state = interpret(image, world, now, video.videoWidth / video.videoHeight);
-          onFrame(state);
-          status(!state.visible ? '等待手掌进入画面' : state.fist ? '已识别握拳' :
-            state.pinched ? '捏合抓取' : state.palm ? '掌心绽放' : '指尖追踪中');
-        }
-        raf = requestAnimationFrame(loop);
-      } catch (error) { fail(error); }
+        const { image, world } = await detector.detect(video, now);
+        if (stopped) return;
+        const state = interpret(image, world, now, video.videoWidth / video.videoHeight);
+        onFrame(state);
+        status(!state.visible ? '等待手掌进入画面' : state.fist ? '握拳 · 星光回位' :
+          state.pinched ? '捏合 · 抓取照片' : state.palm ? '张掌 · 星光绽放' : '跟踪食指');
+      } catch (error) { fail(error); } finally { busy = false; }
     }
     raf = requestAnimationFrame(loop);
     return stop;

@@ -31,3 +31,30 @@ assert.equal(frame(1, 389, true).fist, true);
 assert.equal(filter(null, null, 450).visible, false);
 assert.equal(frame(1, 480).fist, false);
 console.log('Passed pinch hysteresis, enter/release timing, palm, fist frame count, and loss/reacquisition.');
+
+const sample = (filter, ratio, time, folded = false) => {
+  const h = hand(ratio, folded);
+  return filter(h, h, time);
+};
+const closing = createGestureFilter();
+for (const t of [0, 33, 66, 99, 132]) {
+  const state = sample(closing, .15, t, true);
+  assert.equal(state.pinched, false, 'a folded fist must not briefly grab a photo');
+  assert.equal(state.fist, t >= 120);
+}
+const interrupted = createGestureFilter();
+sample(interrupted, .2, 0);
+interrupted(null, null, 30);
+assert.equal(sample(interrupted, .2, 65).pinched, false);
+assert.equal(sample(interrupted, .2, 125).pinched, true);
+interrupted(null, null, 135);
+assert.equal(sample(interrupted, .2, 225).pinched, false);
+
+const move = createGestureFilter();
+const landmarks = hand(.9);
+const start = move(landmarks, landmarks, 0).x;
+landmarks[8].x -= .002;
+assert.ok(move(landmarks, landmarks, 16).x - start < .0005);
+landmarks[8].x -= .20;
+assert.ok(move(landmarks, landmarks, 33).x - start > .17);
+console.log('Passed fist/pinch separation, interrupted confirmation, cursor jitter and fast sweep.');

@@ -8,6 +8,7 @@ function hold(enterMs, exitMs, minEnterFrames = 1) {
   let frames = 0;
   return {
     get active() { return active; },
+    interrupt() { frames = 0; },
     update(candidate, now) {
       if (candidate === active) {
         frames = 0;
@@ -25,45 +26,56 @@ function hold(enterMs, exitMs, minEnterFrames = 1) {
   };
 }
 
-function extendedFinger(hand, base) {
+function fingerExtension(hand, base) {
   const [mcp, pip, , tip] = hand.slice(base, base + 4);
   const a = distance(mcp, pip), b = distance(pip, tip), c = distance(mcp, tip);
   const cosine = (a * a + b * b - c * c) / Math.max(1e-9, 2 * a * b);
-  return cosine < -0.5 && distance(tip, hand[0]) > distance(pip, hand[0]) * 1.1;
+  if (distance(tip, hand[0]) <= distance(pip, hand[0]) * 1.1) return 0;
+  return cosine < -0.5 ? 2 : cosine < -0.2 ? 1 : 0;
 }
 
 export function createGestureFilter() {
-  let pinch, open, closed, point, lastSeen;
+  let pinch, open, closed, point, lastSeen, missing;
   const reset = () => {
     pinch = hold(60, 60);
     open = hold(60, 60);
     closed = hold(120, 60, 3);
     point = null;
     lastSeen = -Infinity;
+    missing = false;
   };
   reset();
   return function interpret(image, world, now, aspect = 1) {
     if (!image?.length) {
+      missing = true;
       if (now - lastSeen >= 60) reset();
+      else { pinch.interrupt(); open.interrupt(); closed.interrupt(); }
       return {
         visible: Boolean(point), x: point?.x ?? 0.5, y: point?.y ?? 0.5,
         pinched: pinch.active, palm: open.active, fist: closed.active,
       };
     }
+    if (missing && now - lastSeen >= 60) reset();
+    missing = false;
     const hand = world?.length ? world : image.map(p => ({ ...p, y: p.y / aspect }));
     const width = Math.max(0.00001, distance(hand[5], hand[17]));
     const ratio = distance(hand[4], hand[8]) / width;
-    const straight = [5, 9, 13, 17].filter(base => extendedFinger(hand, base)).length;
+    const extension = [5, 9, 13, 17].map(base => fingerExtension(hand, base));
+    const straight = extension.filter(level => level === 2).length;
     const folded = [8, 12, 16, 20].filter(tip =>
       distance(hand[tip], hand[0]) < distance(hand[tip - 2], hand[0]) * 1.04).length;
-    const fist = closed.update(folded >= 3 && straight === 0, now);
-    const pinched = pinch.update(!fist && (pinch.active ? ratio < 0.60 : ratio <= 0.35), now);
-    const palm = open.update(straight === 4 && ratio > 0.60, now);
+    const curled = folded >= 3 && straight === 0;
+    const fist = closed.update(curled, now);
+    const pinched = pinch.update(!curled && (pinch.active ? ratio < 0.60 : ratio <= 0.35), now);
+    const palm = open.update(straight >= 3 && extension.every(Boolean) && ratio > 0.60, now);
     const x = clamp(1 - image[8].x, 0, 1), y = clamp(image[8].y, 0, 1);
     if (point) {
       const dt = clamp((now - lastSeen) / 1000, 0.008, 0.12);
       const speed = Math.hypot(x - point.x, y - point.y) / dt;
-      const alpha = 1 - Math.exp(-2 * Math.PI * (2.5 + Math.min(14, 5 * speed)) * dt);
+      // Low cutoff at rest damps landmark noise. Open the filter quickly
+      // during a deliberate sweep so the pointer catches up within a frame.
+      const motion = clamp((speed - .10) / 1.1, 0, 1);
+      const alpha = 1 - Math.exp(-2 * Math.PI * (1.8 + 19 * motion * motion) * dt);
       point.x += (x - point.x) * alpha;
       point.y += (y - point.y) * alpha;
     } else {

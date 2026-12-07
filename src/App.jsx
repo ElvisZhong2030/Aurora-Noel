@@ -36,7 +36,7 @@ export default function App(){
     try{await startHands(video.current,{signal:ctrl.signal,onStatus:s=>{if(!ctrl.signal.aborted)setStatus(s);},onError:e=>{if(!ctrl.signal.aborted){stopCamera();msg(e.message);}},onFrame:f=>{
       if(ctrl.signal.aborted)return;stage.current?.hand(f);const p=cursor.current;p.style.opacity=f.visible?1:0;
       if(f.visible){p.style.left=f.x*100+'%';p.style.top=f.y*100+'%';p.classList.toggle('pinch',f.pinched);}
-      setStatus(f.visible?(f.pinched?'捏合 · 抓取照片':f.palm?'张掌 · 星光绽放':f.fist?'握拳 · 星光回位':'跟踪食指'):'等待手掌进入画面');}});
+    }});
       if(!ctrl.signal.aborted)setCam('on');
     }catch(e){if(!ctrl.signal.aborted){stopCamera();msg(e.message);}}
   }
