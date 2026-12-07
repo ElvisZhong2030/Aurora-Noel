@@ -28,7 +28,7 @@ export function Prelude({onEnter}) {
     <div className="opening-titleblock">
       <p className="opening-kicker"><i aria-hidden="true"/> 极光圣诞夜</p>
       <h2 id="opening-title" lang="en">Aurora <em>Noël</em></h2>
-      <p className="opening-hint">按住圣诞树，让星光在眼前散开。</p>
+      <p className="opening-hint">愿今夜的星光，落在你身旁</p>
       <button ref={enterButton} className="opening-enter" onClick={enter}>进入冬夜 <span aria-hidden="true">⟶</span></button>
     </div>
   </dialog>;
