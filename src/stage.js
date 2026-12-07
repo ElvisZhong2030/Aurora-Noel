@@ -71,7 +71,8 @@ export function createStage(canvas,music,onHeading){
     if(document.hidden){before=0;return;}
     const dt=before?Math.min(.14,Math.max(0,(ms-before)/1000)):1/60;before=ms;elapsed+=dt;
     controls.update();backdrop.uniforms.time.value=elapsed;flakes.material.uniforms.time.value=elapsed;flakes.material.uniforms.pixels.value=dpr*treeScale;tree.update(elapsed,dt,music.sample(),pressed||handOpen,floating,dpr,camera.aspect);album.update(elapsed,dt);
-    const heading=Math.round(controls.getAzimuthalAngle()*180/Math.PI);if(heading!==lastHeading){onHeading(heading);lastHeading=heading;}
+    const heading=(360-controls.getAzimuthalAngle()*180/Math.PI)%360;
+    if(Math.abs(heading-lastHeading)>.02){onHeading(heading);lastHeading=heading;}
     composer.render();
     if(++frames>45&&dt>.036)slow++;else slow=Math.max(0,slow-.25);
     if(slow>28&&dpr>.8){dpr=Math.max(.78,dpr*.83);slow=0;resize();}

@@ -6,6 +6,8 @@ import {defaults} from './tree.js';
 import {Icon} from './Icons.jsx';
 import {Cover} from './Cover.jsx';
 import {Prelude} from './Prelude.jsx';
+import {ChristmasCountdown} from './ChristmasCountdown.jsx';
+const bearings = ['N','NE','E','SE','S','SW','W','NW'];
 const scenes=[['tree','tree','圣诞树'],['float','spark','星光漂浮']];
 const emptyHand={visible:false,pinched:false,palm:false,fist:false};
 function Button({icon,label,onClick,className='',...rest}){return <button className={'icon-btn '+className} title={label} aria-label={label} onClick={onClick} {...rest}><Icon name={icon}/></button>;}
@@ -20,7 +22,7 @@ export default function App(){
   useEffect(()=>{
     const music=createMusic(setTrack);sound.current=music;
     let engine;
-    const id=requestAnimationFrame(()=>{try{engine=createStage(canvas.current,music,heading=>{if(compass.current)compass.current.style.setProperty('--bearing',(-heading%45)*1.3+'px');});stage.current=engine;setReady(true);engine.album.list().then(setRows).catch(e=>msg('相册读取失败 · '+e.message));}catch(e){console.error(e);setFatal('三维场景需要 WebGL 2。请在浏览器设置中开启图形加速，或尝试低配模式。');}});
+    const id=requestAnimationFrame(()=>{try{engine=createStage(canvas.current,music,heading=>{compass.current?.style.setProperty('--bearing',-heading*2+'px');});stage.current=engine;setReady(true);engine.album.list().then(setRows).catch(e=>msg('相册读取失败 · '+e.message));}catch(e){console.error(e);setFatal('三维场景需要 WebGL 2。请在浏览器设置中开启图形加速，或尝试低配模式。');}});
     const lost=e=>{e.preventDefault();setFatal('图形设备连接已中断。请重新打开页面以恢复场景。');};const surface=canvas.current;surface.addEventListener('webglcontextlost',lost);
     return ()=>{cancelAnimationFrame(id);surface.removeEventListener('webglcontextlost',lost);camSession.current?.abort();engine?.dispose();music.dispose();clearTimeout(timer.current);};
   },[]);
@@ -47,12 +49,17 @@ export default function App(){
     <canvas ref={canvas} className="world" aria-label="可旋转和缩放的三维极光圣诞树"/>
     <div className="shade"/><div className="grain"/>
     <header><div className="brand"><span className="brandmark"><Icon name="star" size={27}/></span><span>极光观测站<small>AURORA OBSERVATORY</small></span></div>
-      <div className="compass" aria-hidden="true" ref={compass}><div className="tape"><span>NW</span><i/><b>N</b><i/><span>NE</span></div><em/></div>
+      <div className="compass" aria-hidden="true" ref={compass}><div className="tape">
+        {Array.from({length:13},(_,i)=>{const index=i-2;
+          return <span key={index} style={{left:index*90}}>{bearings[(index+8)%8]}</span>;
+        })}
+      </div><em/></div>
       <div className="header-actions"><button className={'sound-btn '+(track.playing?'on':'')} onClick={()=>audioAction('toggle')}><i className="bars"><b/><b/><b/><b/></i>{track.playing?'音乐已开启':'开启音乐'}</button><span className="short-rule"/><Button icon="full" label="切换全屏" onClick={full}/></div>
     </header>
     <section className={'hero '+(panel?'obscured':'')} aria-label="展示模式">
       <div className="eyebrow"><i/> 极光圣诞树</div><h1>Aurora<br/><em>Noël<span>.</span></em></h1>
       <div className="mode-switch" aria-label="展示模式">{scenes.map(([id,ic,label])=><button key={id} aria-pressed={mode===id} onClick={()=>setMode(id)}><Icon name={ic} size={16}/>{label}</button>)}</div>
+      <ChristmasCountdown/>
     </section>
     <nav className="tools"><button aria-expanded={panel==='scene'} onClick={()=>togglePanel('scene')}><Icon name="sliders"/>场景布置</button><i/><button aria-expanded={panel==='album'} onClick={()=>togglePanel('album')}><Icon name="album"/>相册<span className="count">{String(rows.length).padStart(2,'0')}</span></button></nav>
     {panel&&<section className="drawer" aria-label={{scene:'场景布置',album:'环树相册',music:'音乐设置'}[panel]}>
