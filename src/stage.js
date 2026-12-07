@@ -9,7 +9,7 @@ import {makeTree,treeScale,treeOffset} from './tree.js';
 import {createBackdrop,WinterPass,createSnowfall} from './landscape.js';
 import {createAlbum} from './album.js';
 
-export function createStage(canvas,music,onHeading){
+export function createStage(canvas,music,onHeading,onGift){
   const lite=new URLSearchParams(location.search).has('lite');
   const renderer=new T.WebGLRenderer({canvas,antialias:!lite,alpha:false,powerPreference:lite?'low-power':'high-performance'});
   renderer.autoClear=false;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
@@ -45,25 +45,33 @@ export function createStage(canvas,music,onHeading){
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   let pressed=false,handOpen=false,floating=false,handHeld=false,handVisible=false,elapsed=0,before=0,lastHeading=-10,slow=0,frames=0,frameId;
   const active=new Set(),events=new AbortController(),opt={signal:events.signal};
+  let tap=null;
   function aim(e){const rect=canvas.getBoundingClientRect();return album.aim((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2,e.pointerType==='touch'?'touch':'mouse');}
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     active.add(e.pointerId);
+    tap=active.size===1?{id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}:null;
     if(active.size>1){pressed=false;album.release();return;}
     const hit=aim(e);
     if(e.pointerType==='touch')album.tap();
     else if(hit)album.grab();
     pressed=e.pointerType!=='touch'||!hit;
   },opt);
-  const release=e=>{if(!active.delete(e.pointerId))return;pressed=false;album.release();if(e.pointerType==='touch')album.clearAim();};
+  // Capture pointerup before OrbitControls releases its pointer capture.
+  window.addEventListener('pointerup',e=>{
+    if(tap?.id===e.pointerId && e.timeStamp-tap.time<340 &&
+       Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8) onGift?.();
+    tap=null;
+  },{...opt,capture:true});
+  const release=e=>{if(!active.delete(e.pointerId))return;tap=null;pressed=false;album.release();if(e.pointerType==='touch')album.clearAim();};
   window.addEventListener('pointerup',release,opt);window.addEventListener('pointercancel',release,opt);
   canvas.addEventListener('lostpointercapture',release,opt);
   canvas.addEventListener('pointermove',e=>{
-
+    if(tap?.id===e.pointerId && Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>=8) tap=null;
     if(!active.size&&e.pointerType!=='touch')canvas.style.cursor=aim(e)?'zoom-in':'grab';
   },opt);
   canvas.addEventListener('pointerleave',()=>album.clearAim(),opt);
-  function resetInput(){active.clear();pressed=false;album.release();album.clearAim();}
+  function resetInput(){tap=null;active.clear();pressed=false;album.release();album.clearAim();}
   window.addEventListener('blur',resetInput,opt);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput();},opt);
   function animate(ms){

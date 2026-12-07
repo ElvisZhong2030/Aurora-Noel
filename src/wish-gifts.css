@@ -1,0 +1,15 @@
+.wish-sky{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;--paper-width:min(192px,55vw)}
+.wish-drop{position:absolute;left:calc(var(--paper-width)/2 + 10px + (100% - var(--paper-width) - 20px)*var(--x));top:var(--height);width:0;height:0;animation:wish-lifetime 8s linear both}
+.wish-fall{position:absolute;left:-31px;bottom:0;width:62px;height:49px;animation:wish-land 1s both;transform-origin:center bottom}
+.wish-box-body,.wish-box-lid{position:absolute;box-shadow:inset 1px 1px 1px #fff6,2px 4px 8px #030c1844;background:linear-gradient(90deg,transparent 39%,#bd975b 39%,#f7dd9e 44%,#d4af6f 54%,transparent 54%),linear-gradient(105deg,#ffffff18,transparent 65%,#0006 66%),var(--wrap)}
+.wish-box-body{inset:9px 2px 0;border-radius:2px 2px 5px 4px;border-top:3px solid #352721}
+.wish-box-lid{left:-2px;right:-2px;top:2px;height:13px;border-radius:3px;border-bottom:1px solid #31221d80;z-index:2;animation:wish-unlid .55s 1s both}
+.wish-box-lid i{position:absolute;width:20px;height:12px;border:3px solid #e8c784;border-radius:65% 65% 20% 65%;bottom:100%;left:calc(50% - 18px);transform:rotate(22deg)}
+.wish-box-lid i+i{left:49%;transform:scaleX(-1) rotate(22deg)}
+.wish-paper{position:absolute;bottom:39px;left:50%;width:var(--paper-width);padding:9px 14px 15px;text-align:center;font:500 14px/1.55 Georgia,'Microsoft YaHei',serif;color:#443525;background:linear-gradient(140deg,#fff8e6,#e9d9b4);border:1px solid #bda571;outline:1px solid #c2a97499;outline-offset:-5px;box-shadow:0 4px 20px #08121963;border-radius:3px;transform-origin:center bottom;animation:wish-unfold .62s 1.2s both}
+.wish-paper span{display:block;color:#90672b;line-height:1.15;margin-bottom:4px}
+@keyframes wish-land{0%{transform:translateY(-95vh) rotate(var(--tilt));animation-timing-function:ease-in}70%{transform:translateY(0) scale(1.1,.91)}83%{transform:translateY(-13px) rotate(3deg)}100%{transform:none}}
+@keyframes wish-unlid{to{transform:translate(33px,11px) rotate(52deg)}}
+@keyframes wish-unfold{from{opacity:0;transform:translate(-50%,20px) scale(.12,.05)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes wish-lifetime{0%,91%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.wish-drop{animation-duration:8s!important}.wish-fall,.wish-box-lid,.wish-paper{animation-delay:0s!important}}

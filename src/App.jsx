@@ -7,6 +7,7 @@ import {Icon} from './Icons.jsx';
 import {Cover} from './Cover.jsx';
 import {Prelude} from './Prelude.jsx';
 import {ChristmasCountdown} from './ChristmasCountdown.jsx';
+import {WishGifts} from './WishGifts.jsx';
 const bearings = ['N','NE','E','SE','S','SW','W','NW'];
 const scenes=[['tree','tree','圣诞树'],['float','spark','星光漂浮']];
 const emptyHand={visible:false,pinched:false,palm:false,fist:false};
@@ -14,6 +15,7 @@ function Button({icon,label,onClick,className='',...rest}){return <button classN
 function Range({label,value,min,max,step=1,onChange}){return <label className="range"><span>{label}<output>{value.toLocaleString('en-US')}</output></span><input type="range" min={min} max={max} step={step} value={value} style={{'--pct':(value-min)/(max-min)*100+'%'}} onChange={e=>onChange(+e.target.value)}/></label>;}
 export default function App(){
   const [opening,setOpening]=useState(true);
+  const wishGifts = useRef(null);
   const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),cursor=useRef(),compass=useRef(),upload=useRef(),camSession=useRef(),timer=useRef();
   const [mode,setMode]=useState('tree'),[cfg,setCfg]=useState(defaults),[panel,setPanel]=useState(''),[rows,setRows]=useState([]),[notice,setNotice]=useState(''),[fatal,setFatal]=useState(''),[busy,setBusy]=useState(false);
   const [track,setTrack]=useState({playing:false,title:'极夜序曲',english:'Arctic Nocturne'}),[address,setAddress]=useState('');
@@ -22,7 +24,7 @@ export default function App(){
   useEffect(()=>{
     const music=createMusic(setTrack);sound.current=music;
     let engine;
-    const id=requestAnimationFrame(()=>{try{engine=createStage(canvas.current,music,heading=>{compass.current?.style.setProperty('--bearing',-heading*2+'px');});stage.current=engine;setReady(true);engine.album.list().then(setRows).catch(e=>msg('相册读取失败 · '+e.message));}catch(e){console.error(e);setFatal('三维场景需要 WebGL 2。请在浏览器设置中开启图形加速，或尝试低配模式。');}});
+    const id=requestAnimationFrame(()=>{try{engine=createStage(canvas.current,music,heading=>{compass.current?.style.setProperty('--bearing',-heading*2+'px');},()=>wishGifts.current?.drop());stage.current=engine;setReady(true);engine.album.list().then(setRows).catch(e=>msg('相册读取失败 · '+e.message));}catch(e){console.error(e);setFatal('三维场景需要 WebGL 2。请在浏览器设置中开启图形加速，或尝试低配模式。');}});
     const lost=e=>{e.preventDefault();setFatal('图形设备连接已中断。请重新打开页面以恢复场景。');};const surface=canvas.current;surface.addEventListener('webglcontextlost',lost);
     return ()=>{cancelAnimationFrame(id);surface.removeEventListener('webglcontextlost',lost);camSession.current?.abort();engine?.dispose();music.dispose();clearTimeout(timer.current);};
   },[]);
@@ -48,6 +50,7 @@ export default function App(){
   return <main className={opening && !fatal ? 'has-prelude' : ''}>
     <canvas ref={canvas} className="world" aria-label="可旋转和缩放的三维极光圣诞树"/>
     <div className="shade"/><div className="grain"/>
+    <WishGifts ref={wishGifts}/>
     <header><div className="brand"><span className="brandmark"><Icon name="star" size={27}/></span><span>极光观测站<small>AURORA OBSERVATORY</small></span></div>
       <div className="compass" aria-hidden="true" ref={compass}><div className="tape">
         {Array.from({length:13},(_,i)=>{const index=i-2;
@@ -76,7 +79,7 @@ export default function App(){
       {cam==='on'&&<button className="cam-stop" onClick={stopCamera}>关闭</button>}</div>
       <div className="cam-status"><i/>{status}</div>
     </section>
-    <footer><div className="status"><i/>{ready?'场景实时渲染':fatal?'场景未启动':'正在点亮星光'}</div><div className="hints"><span><Icon name="orbit"/>拖动旋转</span><span><Icon name="zoom"/>滚轮 / 双指缩放</span><span><Icon name="spark"/>按住绽放</span></div><div className="signature">AURORA NOËL</div></footer>
+    <footer><div className="status"><i/>{ready?'场景实时渲染':fatal?'场景未启动':'正在点亮星光'}</div><div className="hints"><span><Icon name="orbit"/>拖动旋转</span><span><Icon name="zoom"/>滚轮 / 双指缩放</span><span><Icon name="spark"/>轻点落礼 · 按住绽放</span></div><div className="signature">AURORA NOËL</div></footer>
     <div ref={cursor} className="hand-cursor"/>{notice&&<div role="status" className="toast">{notice}</div>}
     {fatal&&<div className="failure"><h2>场景暂未启动</h2><p>{fatal}</p><a href="?lite">打开低配模式</a></div>}
     {opening&&!fatal&&<Prelude onEnter={()=>setOpening(false)}/>}
