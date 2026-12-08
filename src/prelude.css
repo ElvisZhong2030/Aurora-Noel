@@ -26,7 +26,7 @@
 .unsealed .envelope{transform:rotate(0)}
 .unsealed .envelope-lid{animation:lift-flap .48s ease-out forwards}
 .unsealed .envelope-seal,.unsealed .letter-caption{animation:seal-away .28s ease-out forwards}
-.unsealed .letter-card{animation:lift-letter .65s .25s ease-out both}
+.unsealed .letter-card{z-index:1;animation:lift-letter .65s .25s ease-out both}
 @keyframes lift-flap{to{transform:rotateX(176deg);filter:brightness(.65);z-index:0}}
 @keyframes lift-letter{from{opacity:0;transform:translateY(0)}to{opacity:1;transform:translateY(-53%)}}
 @keyframes seal-away{to{opacity:0;transform:translateY(-8px)}}
