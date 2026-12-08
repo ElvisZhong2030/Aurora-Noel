@@ -1,15 +1,49 @@
-.wish-sky{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;--paper-width:min(192px,55vw)}
-.wish-drop{position:absolute;left:calc(var(--paper-width)/2 + 10px + (100% - var(--paper-width) - 20px)*var(--x));top:var(--height);width:0;height:0;animation:wish-lifetime 8s linear both}
-.wish-fall{position:absolute;left:-31px;bottom:0;width:62px;height:49px;animation:wish-land .64s both;transform-origin:center bottom}
-.wish-box-body,.wish-box-lid{position:absolute;box-shadow:inset 1px 1px 1px #fff6,2px 4px 8px #030c1844;background:linear-gradient(90deg,transparent 39%,#bd975b 39%,#f7dd9e 44%,#d4af6f 54%,transparent 54%),linear-gradient(105deg,#ffffff18,transparent 65%,#0006 66%),var(--wrap)}
-.wish-box-body{inset:9px 2px 0;border-radius:2px 2px 5px 4px;border-top:3px solid #352721}
-.wish-box-lid{left:-2px;right:-2px;top:2px;height:13px;border-radius:3px;border-bottom:1px solid #31221d80;z-index:2;animation:wish-unlid .36s .64s both}
-.wish-box-lid i{position:absolute;width:20px;height:12px;border:3px solid #e8c784;border-radius:65% 65% 20% 65%;bottom:100%;left:calc(50% - 18px);transform:rotate(22deg)}
-.wish-box-lid i+i{left:49%;transform:scaleX(-1) rotate(22deg)}
-.wish-paper{position:absolute;bottom:39px;left:50%;width:var(--paper-width);padding:9px 14px 15px;text-align:center;font:500 14px/1.55 Georgia,'Microsoft YaHei',serif;color:#443525;background:linear-gradient(140deg,#fff8e6,#e9d9b4);border:1px solid #bda571;outline:1px solid #c2a97499;outline-offset:-5px;box-shadow:0 4px 20px #08121963;border-radius:3px;transform-origin:center bottom;animation:wish-unfold .36s .76s both}
-.wish-paper span{display:block;color:#90672b;line-height:1.15;margin-bottom:4px}
-@keyframes wish-land{0%{transform:translateY(calc(65px - var(--fall-distance))) rotate(var(--tilt));animation-timing-function:ease-in}70%{transform:translateY(0) scale(1.1,.91)}83%{transform:translateY(-13px) rotate(3deg)}100%{transform:none}}
-@keyframes wish-unlid{to{transform:translate(33px,11px) rotate(52deg)}}
-@keyframes wish-unfold{from{opacity:0;transform:translate(-50%,20px) scale(.12,.05)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
-@keyframes wish-lifetime{0%,91%{opacity:1}100%{opacity:0}}
-@media(prefers-reduced-motion:reduce){.wish-drop{animation-duration:8s!important}.wish-fall,.wish-box-lid,.wish-paper{animation-delay:0s!important}}
+.wish-sky {position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;--paper-width:min(192px,55vw)}
+.wish-drop {
+  position:absolute;left:calc(var(--paper-width)/2 + 10px + (100% - var(--paper-width) - 20px)*var(--x));
+  top:var(--height);width:0;height:0;--settle:calc(var(--fall) + 165ms);
+  animation:wish-lifetime 8s linear both;
+}
+.wish-size {position:absolute;left:-28px;bottom:0;transform:scale(var(--scale));transform-origin:center bottom}
+.wish-drift {animation:wish-drift var(--settle) cubic-bezier(.16,.49,.49,1) both}
+.wish-fall {animation:wish-land var(--fall) cubic-bezier(.39,0,.72,.46) both}
+.wish-parcel {position:relative;width:56px;height:44px;transform-style:preserve-3d;transform-origin:center bottom;animation:wish-turn var(--settle) linear both}
+.wish-face,.wish-lid-front,.wish-lid-side,.wish-lid-top {
+  position:absolute;box-sizing:border-box;backface-visibility:hidden;
+  background:linear-gradient(90deg,transparent 40%,#be9659 40%,#eed396 44%,#e4c183 55%,#bd965e 59%,transparent 59%),linear-gradient(130deg,#fff2,transparent 65%,#0001),var(--wrap);
+  border:1px solid #ffffff22;
+}
+.wish-face {width:56px;height:44px}
+.wish-face.front {transform:translateZ(22px)}
+.wish-face.reverse {transform:rotateY(180deg) translateZ(22px)}
+.wish-face.side,.wish-face.left {left:6px;width:44px;filter:brightness(.74)}
+.wish-face.side {transform:rotateY(90deg) translateZ(28px)}
+.wish-face.left {transform:rotateY(-90deg) translateZ(28px)}
+.wish-interior {position:absolute;inset:0;transform:translateY(-19px) rotateX(90deg);background:linear-gradient(#362b26,#684c36);border:2px solid var(--wrap)}
+.wish-lid {position:absolute;inset:0 0 auto;height:0;transform-style:preserve-3d;transform-origin:50% 0 -23px;animation:wish-unlid .4s var(--settle) both}
+.wish-lid-top {width:60px;height:48px;left:-2px;top:-24px;transform:rotateX(90deg);backface-visibility:visible;background-color:var(--wrap);box-shadow:inset 0 0 0 1px #ffe4ac55}
+.wish-lid-top:before {content:"";position:absolute;inset:40% 0;background:linear-gradient(#dec08a,#eed298,#bd9659)}
+.wish-lid-front,.wish-lid-side {height:8px;top:0}
+.wish-lid-front {width:60px;left:-2px;transform:translateZ(24px);box-shadow:0 1px 2px #2913185c}
+.wish-lid-side {width:48px;left:4px;transform:rotateY(90deg) translateZ(30px);filter:brightness(.8)}
+.wish-lid-top i {position:absolute;width:19px;height:14px;box-sizing:border-box;border:3px solid #e7c582;border-bottom-color:#ae8246;border-radius:60% 65% 28% 65%;top:10px;left:10px;transform:rotate(25deg);box-shadow:0 2px 1px #40261e48}
+.wish-lid-top i+i {left:27px;transform:scaleX(-1) rotate(25deg)}
+.wish-shadow {position:absolute;width:82px;height:16px;left:-41px;top:-6px;background:radial-gradient(ellipse closest-side,#03121dd1,transparent);animation:wish-shadow var(--fall) ease-in both}
+.wish-paper {position:absolute;bottom:37px;left:50%;width:var(--paper-width);padding:9px 14px 15px;text-align:center;font:500 14px/1.55 Georgia,'Microsoft YaHei',serif;color:#443525;background:linear-gradient(140deg,#fff8e6,#e9d9b4);border:1px solid #bda571;outline:1px solid #c2a97499;outline-offset:-5px;box-shadow:0 4px 20px #08121963;border-radius:3px;transform-origin:center bottom;animation:wish-unfold .38s calc(var(--settle) + 90ms) both}
+.wish-paper span {display:block;color:#90672b;line-height:1.15;margin-bottom:4px}
+@keyframes wish-land {from{transform:translateY(calc((60px - var(--fall-distance)) / var(--scale)))}to{transform:translateY(0)}}
+@keyframes wish-drift {from{transform:translateX(var(--drift))}to{transform:translateX(0)}}
+@keyframes wish-turn {
+  0%{transform:rotateZ(var(--tilt)) rotateX(-24deg) rotateY(calc(var(--yaw) + var(--spin)))}
+  78%{transform:rotateZ(-3deg) rotateX(-14deg) rotateY(var(--yaw));animation-timing-function:ease-out}
+  87%{transform:translateY(-5px) rotateZ(2deg) rotateX(-13deg) rotateY(var(--yaw));animation-timing-function:ease-in}
+  100%{transform:rotateX(-14deg) rotateY(var(--yaw))}
+}
+@keyframes wish-shadow {from{opacity:.08;transform:scale(2)}to{opacity:.75;transform:scale(var(--scale))}}
+@keyframes wish-unlid {0%{transform:rotateX(0)}80%{transform:rotateX(106deg)}100%{transform:rotateX(99deg)}}
+@keyframes wish-unfold {from{opacity:0;transform:translate(-50%,15px) scale(.86,.65)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes wish-lifetime {0%,91%{opacity:1}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  .wish-drop{animation-duration:8s!important}
+  .wish-fall,.wish-drift,.wish-parcel,.wish-shadow,.wish-lid,.wish-paper{animation-duration:.001ms!important;animation-delay:0s!important}
+}

@@ -41,9 +41,13 @@ export function WishGifts({ref}) {
   const sequence = useRef(0), deck = useRef({cards:[],last:null});
   useImperativeHandle(ref, () => ({
     drop() {
+      const depth = Math.random();
       const gift = {id:++sequence.current, text:nextWish(deck.current),
         hue:['#943d49','#306556','#345b76'][Math.floor(Math.random()*3)],
-        tilt:(Math.random()-.5)*42, height:48+Math.random()*23};
+        height:84+depth*5.5, scale:.8+depth*.24,
+        drift:(Math.random()-.5)*105, yaw:-32+Math.random()*17,
+        tilt:(Math.random()-.5)*44, spin:(Math.random()-.5)*80,
+        fallMs:570+Math.round(depth*55+Math.random()*60)};
       // Choose the emptiest of several random landing spots on a busy scene.
       const spots = Array.from({length:8},()=>Math.random());
       setGifts(previous => {
@@ -55,15 +59,22 @@ export function WishGifts({ref}) {
   }), []);
   return <div className="wish-sky" aria-live="polite" aria-relevant="additions">
     {gifts.map(gift=><div key={gift.id} className="wish-drop"
-      style={{'--x':gift.x,'--height':gift.height+'%', '--fall-distance':gift.height+'dvh','--tilt':gift.tilt+'deg','--wrap':gift.hue}}
+      style={{'--x':gift.x,'--height':gift.height+'%', '--fall-distance':gift.height+'dvh',
+        '--tilt':gift.tilt+'deg','--yaw':gift.yaw+'deg','--spin':gift.spin+'deg',
+        '--drift':gift.drift+'px','--scale':gift.scale,'--fall':gift.fallMs+'ms','--wrap':gift.hue}}
       onAnimationEnd={e=>{if(e.target===e.currentTarget&&e.animationName==='wish-lifetime')
         setGifts(current=>current.filter(item=>item.id!==gift.id));}}>
-      <div className="wish-fall">
-        <div className="wish-box-body" aria-hidden="true"/>
-        <div className="wish-box-lid" aria-hidden="true"><i/><i/></div>
-        <div className="wish-paper" lang={/^[A-Za-z]/.test(gift.text)?'en':'zh-CN'}>
-          <span aria-hidden="true">✧</span>{gift.text}
+      <div className="wish-shadow" aria-hidden="true"/>
+      <div className="wish-size" aria-hidden="true"><div className="wish-drift"><div className="wish-fall">
+        <div className="wish-parcel">
+          <div className="wish-face front"/><div className="wish-face side"/>
+          <div className="wish-face reverse"/><div className="wish-face left"/>
+          <div className="wish-interior"/>
+          <div className="wish-lid"><div className="wish-lid-top"><i/><i/></div><div className="wish-lid-front"/><div className="wish-lid-side"/></div>
         </div>
+      </div></div></div>
+      <div className="wish-paper" lang={/^[A-Za-z]/.test(gift.text)?'en':'zh-CN'}>
+          <span aria-hidden="true">✧</span>{gift.text}
       </div>
     </div>)}
   </div>;
