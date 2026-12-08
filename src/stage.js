@@ -50,7 +50,7 @@ export function createStage(canvas,music,onHeading,onGift){
   canvas.addEventListener('pointerdown',e=>{
     if(e.button!==0)return;
     active.add(e.pointerId);
-    tap=active.size===1?{id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}:null;
+    tap=e.pointerType==='mouse' && active.size===1?{id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp}:null;
     if(active.size>1){pressed=false;album.release();return;}
     const hit=aim(e);
     if(e.pointerType==='touch')album.tap();
@@ -59,7 +59,7 @@ export function createStage(canvas,music,onHeading,onGift){
   },opt);
   // Capture pointerup before OrbitControls releases its pointer capture.
   window.addEventListener('pointerup',e=>{
-    if(tap?.id===e.pointerId && e.timeStamp-tap.time<340 &&
+    if(tap?.id===e.pointerId && e.button===0 && e.pointerType==='mouse' && e.timeStamp-tap.time<340 &&
        Math.hypot(e.clientX-tap.x,e.clientY-tap.y)<8) onGift?.();
     tap=null;
   },{...opt,capture:true});
