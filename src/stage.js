@@ -82,6 +82,7 @@ export function createStage(canvas,music,onHeading,onGift){
     handOpen=f.visible&&f.palm;
     if(!f.visible){if(handHeld)album.release();handHeld=false;if(handVisible)album.clearAim();handVisible=false;return;}
     handVisible=true;
+    if(f.dropGift) onGift?.();
     album.aim(f.x*2-1,1-f.y*2,'hand');
     if(f.pinched&&!handHeld)album.grab();
     if(!f.pinched&&handHeld)album.release();

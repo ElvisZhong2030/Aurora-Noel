@@ -58,3 +58,30 @@ assert.ok(move(landmarks, landmarks, 16).x - start < .0005);
 landmarks[8].x -= .20;
 assert.ok(move(landmarks, landmarks, 33).x - start > .17);
 console.log('Passed fist/pinch separation, interrupted confirmation, cursor jitter and fast sweep.');
+
+const scissors = hand(1);
+scissors[8].x -= .03;
+scissors[12].x += .03;
+for (const tip of [16,20]) scissors[tip].y = .59;
+const gifts = createGestureFilter();
+const pose = (points, t) => gifts(points, points, t);
+assert.equal(pose(scissors,0).dropGift,false);
+assert.equal(pose(scissors,100).dropGift,false);
+assert.equal(pose(scissors,145).dropGift,true);
+assert.equal(pose(scissors,420).dropGift,false);
+pose(null,600);
+assert.equal(pose(scissors,700).dropGift,false);
+pose(hand(1),750);
+pose(scissors,800);
+assert.equal(pose(scissors,900).dropGift,false);
+for (const t of [1100,1180,1260]) assert.equal(pose(hand(1),t).dropGift,false);
+for (const t of [1400,1500,1600,1700]) {
+  const state = pose(scissors,t);
+  assert.equal(state.dropGift,t===1600);
+  if (state.victory) assert.ok(!state.fist && !state.pinched && !state.palm);
+}
+for (const other of [hand(.2),hand(1),hand(1,true)]) {
+  const check = createGestureFilter();
+  for (const t of [0,80,160,240]) assert.equal(check(other,other,t).dropGift,false);
+}
+console.log('Passed V-sign confirmation, one gift per pose, dropout, jitter and rearming.');

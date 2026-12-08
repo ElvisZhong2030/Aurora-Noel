@@ -36,6 +36,9 @@ function fingerExtension(hand, base) {
 
 export function createGestureFilter() {
   let pinch, open, closed, point, lastSeen, missing;
+  // Only a visibly released pose rearms a present. A camera dropout while
+  // the V sign is held must not behave like a second gesture.
+  const victory = hold(140, 120, 3);
   const reset = () => {
     pinch = hold(60, 60);
     open = hold(60, 60);
@@ -48,11 +51,12 @@ export function createGestureFilter() {
   return function interpret(image, world, now, aspect = 1) {
     if (!image?.length) {
       missing = true;
+      victory.interrupt();
       if (now - lastSeen >= 60) reset();
       else { pinch.interrupt(); open.interrupt(); closed.interrupt(); }
       return {
         visible: Boolean(point), x: point?.x ?? 0.5, y: point?.y ?? 0.5,
-        pinched: pinch.active, palm: open.active, fist: closed.active,
+        pinched: pinch.active, palm: open.active, fist: closed.active, victory:false, dropGift:false,
       };
     }
     if (missing && now - lastSeen >= 60) reset();
@@ -68,6 +72,12 @@ export function createGestureFilter() {
     const fist = closed.update(curled, now);
     const pinched = pinch.update(!curled && (pinch.active ? ratio < 0.60 : ratio <= 0.35), now);
     const palm = open.update(straight >= 3 && extension.every(Boolean) && ratio > 0.60, now);
+    const apart = distance(hand[8], hand[12]);
+    const vPose = extension[0] === 2 && extension[1] === 2 &&
+      extension[2] === 0 && extension[3] === 0 && ratio > .50 &&
+      apart > Math.max(.32 * width, 1.20 * distance(hand[6], hand[10]));
+    const wasVictory = victory.active;
+    const isVictory = victory.update(vPose, now);
     const x = clamp(1 - image[8].x, 0, 1), y = clamp(image[8].y, 0, 1);
     if (point) {
       const dt = clamp((now - lastSeen) / 1000, 0.008, 0.12);
@@ -82,6 +92,7 @@ export function createGestureFilter() {
       point = { x, y };
     }
     lastSeen = now;
-    return { visible: true, ...point, pinched: !fist && pinched, palm: !pinched && palm, fist };
+    return { visible: true, ...point, pinched: !fist && pinched, palm: !pinched && palm, fist,
+      victory:isVictory && vPose, dropGift:isVictory && !wasVictory };
   };
 }

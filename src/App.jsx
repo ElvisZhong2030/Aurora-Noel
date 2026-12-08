@@ -78,6 +78,7 @@ export default function App(){
       {cam!=='on'&&<button className="cam-start" onClick={camera} disabled={!ready}><Icon name="hand" size={24}/>{cam==='loading'?'取消连接':'启用摄像头'}</button>}
       {cam==='on'&&<button className="cam-stop" onClick={stopCamera}>关闭</button>}</div>
       <div className="cam-status"><i/>{status}</div>
+      {!fold&&<div className="cam-gesture-tip">比个 ✌ 剪刀手，落下礼物</div>}
     </section>
     <footer><div className="status"><i/>{ready?'场景实时渲染':fatal?'场景未启动':'正在点亮星光'}</div><div className="hints"><span><Icon name="orbit"/>拖动旋转</span><span><Icon name="zoom"/>滚轮 / 双指缩放</span><span><Icon name="spark"/>右键落礼 · 左键按住绽放</span></div><div className="signature">AURORA NOËL</div></footer>
     <div ref={cursor} className="hand-cursor"/>{notice&&<div role="status" className="toast">{notice}</div>}

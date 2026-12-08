@@ -193,7 +193,8 @@ export async function startHands(video, { onFrame, onStatus = () => {}, onError 
         const state = interpret(image, world, now, video.videoWidth / video.videoHeight);
         onFrame(state);
         status(!state.visible ? '等待手掌进入画面' : state.fist ? '握拳 · 星光回位' :
-          state.pinched ? '捏合 · 抓取照片' : state.palm ? '张掌 · 星光绽放' : '跟踪食指');
+          state.pinched ? '捏合 · 抓取照片' : state.palm ? '张掌 · 星光绽放' :
+          state.victory ? '剪刀手 · 礼盒已落下' : '跟踪食指');
       } catch (error) { fail(error); } finally { busy = false; }
     }
     raf = requestAnimationFrame(loop);
