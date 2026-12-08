@@ -1,0 +1,17 @@
+.tools>button{border:1px solid #b4aa805e;border-radius:20px;padding:8px 15px;background:#0c1e24e3;gap:8px}
+.drawer{display:flex;flex-direction:column;width:min(334px,calc(100vw - 2 * var(--edge)));padding:0;overflow:hidden;border-color:#bfb28b59;background:linear-gradient(145deg,#1b2c2eee,#0a171ff2);box-shadow:0 12px 34px #02090d70}
+.drawer-head{flex:none;padding:13px 16px 9px;border:0;margin:0}
+.drawer-head h2,.guide-group h3{display:flex;align-items:center;gap:8px}
+.drawer-head h2{font-weight:500;font-size:16px;line-height:1.4}
+.drawer-head h2 svg,.guide-group h3 svg{color:var(--gold)}
+.panel-pages{display:flex;gap:4px;margin:0 12px;padding:0 0 8px;border-bottom:1px solid var(--line);flex:none}
+.panel-pages button{flex:1;padding:7px 3px;color:#c4ccc5;font-size:12px;white-space:nowrap;border-radius:5px}
+.panel-pages button[aria-current]{background:#c7ac7430;color:#ffe0a8;box-shadow:inset 0 0 0 1px #e6ca8e4a}
+.panel-pages button:hover{background:#ffffff12}
+.panel-content{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 16px 15px;min-height:0}
+.guide-group h3{font-size:12px;letter-spacing:.08em;color:#ddc69c;margin:15px 0 5px;font-weight:550}
+.guide-group dl{margin:0}
+.guide-group dl div{display:flex;align-items:baseline;justify-content:space-between;gap:9px;padding:6px 0;border-bottom:1px solid #b1b6a71c;font-size:12px;line-height:1.45}
+.guide-group dt{color:#e6ebe3;flex:none}
+.guide-group dd{color:#b7c6c2;text-align:right;margin:0}
+@media(max-height:520px){.drawer{top:9px;bottom:9px;max-height:none}.tools{z-index:1}}

@@ -10,6 +10,11 @@ import {ChristmasCountdown} from './ChristmasCountdown.jsx';
 import {WishGifts} from './WishGifts.jsx';
 const bearings = ['N','NE','E','SE','S','SW','W','NW'];
 const scenes=[['tree','tree','圣诞树'],['float','spark','星光漂浮']];
+const panelPages=[['guide','操作指南'],['scene','布置'],['album','相册'],['music','音乐']];
+const guideGroups=[
+  ['鼠标与触屏','mouse',[['旋转视角','拖动画面'],['拉近或拉远','滚轮或双指缩放'],['绽放星光','按住画面，松开聚拢'],['查看照片','悬停或轻点相框'],['落下礼物','单击鼠标右键']]],
+  ['摄像头手势','hand',[['移动光标','伸出食指'],['抓取照片','对准相框，拇指与食指捏合'],['绽放星光','张开手掌'],['落下礼物','比出 ✌ 剪刀手']]]
+];
 const emptyHand={visible:false,pinched:false,palm:false,fist:false};
 function Button({icon,label,onClick,className='',...rest}){return <button className={'icon-btn '+className} title={label} aria-label={label} onClick={onClick} {...rest}><Icon name={icon}/></button>;}
 function Range({label,value,min,max,step=1,onChange}){return <label className="range"><span>{label}<output>{value.toLocaleString('en-US')}</output></span><input type="range" min={min} max={max} step={step} value={value} style={{'--pct':(value-min)/(max-min)*100+'%'}} onChange={e=>onChange(+e.target.value)}/></label>;}
@@ -33,6 +38,7 @@ export default function App(){
   useEffect(()=>{const close=e=>{if(e.key==='Escape')setPanel('');};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[]);
   function set(key,value){setCfg(c=>({...c,[key]:value}));}
   function togglePanel(p){setPanel(prev=>prev===p?'':p);}
+  function skipOpening(){stage.current?.finishEntrance();setOpening(false);}
   function stopCamera(){camSession.current?.abort();camSession.current=null;stage.current?.hand(emptyHand);cursor.current.style.opacity=0;setCam('off');setStatus('摄像头未启用');}
   async function camera(){
     if(cam!=='off'){stopCamera();return;}
@@ -64,12 +70,16 @@ export default function App(){
       <div className="mode-switch" aria-label="展示模式">{scenes.map(([id,ic,label])=><button key={id} aria-pressed={mode===id} onClick={()=>setMode(id)}><Icon name={ic} size={16}/>{label}</button>)}</div>
       <ChristmasCountdown/>
     </section>
-    <nav className="tools"><button aria-expanded={panel==='scene'} onClick={()=>togglePanel('scene')}><Icon name="sliders"/>场景布置</button><i/><button aria-expanded={panel==='album'} onClick={()=>togglePanel('album')}><Icon name="album"/>相册<span className="count">{String(rows.length).padStart(2,'0')}</span></button></nav>
-    {panel&&<section className="drawer" aria-label={{scene:'场景布置',album:'环树相册',music:'音乐设置'}[panel]}>
-      <div className="drawer-head"><h2>{{scene:'场景布置',album:'环树相册',music:'冬夜音乐'}[panel]}</h2><Button icon="close" label="关闭面板" onClick={()=>setPanel('')}/></div>
+    <nav className="tools"><button aria-expanded={!!panel} onClick={()=>setPanel(panel?'':'guide')}><Icon name="sliders"/>控制面板</button></nav>
+    {panel&&<section className="drawer" aria-label="控制面板">
+      <div className="drawer-head"><h2><Icon name="sliders" size={17}/> 控制面板</h2><Button icon="close" label="关闭面板" onClick={()=>setPanel('')}/></div>
+      <nav className="panel-pages" aria-label="面板栏目">{panelPages.map(([key,label])=><button key={key} aria-current={panel===key?'page':undefined} onClick={()=>setPanel(key)}>{label}</button>)}</nav>
+      <div key={panel} className="panel-content">
+      {panel==='guide'&&guideGroups.map(([title,icon,actions])=><section key={title} className="guide-group"><h3><Icon name={icon} size={15}/>{title}</h3><dl>{actions.map(([action,input])=><div key={action}><dt>{action}</dt><dd>{input}</dd></div>)}</dl></section>)}
       {panel==='scene'&&<><Range label="星光粒子" value={cfg.count} min={1000} max={10000} step={100} onChange={v=>set('count',v)}/><div className="palette">{[['gold','主色'],['accent','点缀色']].map(([k,t])=><label key={k}>{t}<input type="color" aria-label={t} value={cfg[k]} onChange={e=>set(k,e.target.value)}/></label>)}</div><Range label="金属礼盒" value={cfg.gifts} min={0} max={600} onChange={v=>set('gifts',v)}/><Range label="玻璃彩球" value={cfg.balls} min={0} max={600} onChange={v=>set('balls',v)}/><button className="text-btn" onClick={()=>setCfg({...defaults})}>恢复默认布置</button></>}
       {panel==='album'&&<><p>照片保存在此浏览器中，添加后会环绕树身。</p><input ref={upload} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={e=>add(e.target.files)}/><button className="drop" disabled={busy||!ready} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)add(e.dataTransfer.files);}} onClick={()=>upload.current.click()}><Icon name="upload"/><strong>{busy?'正在装框…':'添加照片'}</strong><small>JPG / PNG / WEBP</small></button><div className="thumbs">{rows.map(r=><figure key={r.id}><img src={r.url} alt={r.name}/><button aria-label={'移除 '+r.name} onClick={async()=>{try{setRows(await stage.current.album.remove(r.id));}catch(e){msg(e.message);}}}>×</button></figure>)}</div></>}
       {panel==='music'&&<><p>播放支持跨域访问的音频链接。连接失败时将切回内置曲目。</p><form onSubmit={async e=>{e.preventDefault();try{const ok=await sound.current.url(address);msg(ok?'已连接外链音乐':'连接失败，已切回内置曲目');}catch(err){msg(err.message);}}}><label className="field-label" htmlFor="url">音频地址</label><input id="url" type="url" required placeholder="https://…" value={address} onChange={e=>setAddress(e.target.value)}/><button className="confirm">连接并播放</button></form><button className="text-btn" onClick={()=>audioAction('next')}>切换内置曲目</button></>}
+      </div>
     </section>}
     <section className={'player '+(track.playing?'playing':'')} aria-label="音乐播放器"><button className="art-btn" title="音乐设置" aria-label="音乐设置" onClick={()=>togglePanel('music')}><Cover/></button><button className="track-name" title="选择音乐或添加外链" onClick={()=>togglePanel('music')}><small><Icon name="headphones" size={12}/>冬夜原声</small><strong>{track.title}</strong><em>{track.english}</em></button><button className="play-btn" aria-label={track.playing?'暂停':'播放'} onClick={()=>audioAction('toggle')}><Icon name={track.playing?'pause':'play'} size={18}/></button><Button icon="next" label="下一首" onClick={()=>audioAction('next')}/></section>
     <section className={'camera-card '+(fold?'fold ':'')+(cam==='on'?'stream':'')}>
@@ -83,6 +93,6 @@ export default function App(){
     <footer><div className="status"><i/>{ready?'场景实时渲染':fatal?'场景未启动':'正在点亮星光'}</div><div className="hints"><span><Icon name="orbit"/>拖动旋转</span><span><Icon name="zoom"/>滚轮 / 双指缩放</span><span><Icon name="spark"/>右键落礼 · 左键按住绽放</span></div><div className="signature">AURORA NOËL</div></footer>
     <div ref={cursor} className="hand-cursor"/>{notice&&<div role="status" className="toast">{notice}</div>}
     {fatal&&<div className="failure"><h2>场景暂未启动</h2><p>{fatal}</p><a href="?lite">打开低配模式</a></div>}
-    {opening&&!fatal&&<Prelude onEnter={()=>setOpening(false)}/>}
+    {opening&&!fatal&&<Prelude ready={ready} onStart={()=>stage.current.beginEntrance(()=>setOpening(false))} onSkip={skipOpening}/>}
   </main>;
 }

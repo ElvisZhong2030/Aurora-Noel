@@ -66,11 +66,43 @@ export function createStage(canvas,music,onHeading,onGift){
   function resetInput(){active.clear();pressed=false;album.release();album.clearAim();}
   window.addEventListener('blur',resetInput,opt);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput();},opt);
+  let entrance=null;
+  function beginEntrance(done){
+    if(entrance)return;
+    entrance={start:performance.now(),position:camera.position.clone(),target:controls.target.clone(),done};
+    controls.enabled=false;
+  }
+  function finishEntrance(){
+    if(!entrance)return;
+    camera.position.copy(entrance.position);
+    controls.target.copy(entrance.target);
+    controls.enabled=true;
+    controls.update();
+    entrance=null;
+  }
+  function animateEntrance(ms){
+    if(!entrance)return 0;
+    // Let the letter lift out of its envelope before revealing the first camera angle.
+    const progress=T.MathUtils.clamp((ms-entrance.start-2350)/4600,0,1);
+    if(progress===1){
+      const {done}=entrance;
+      finishEntrance();
+      done();
+      return 0;
+    }
+    const travel=T.MathUtils.smootherstep(progress,0,1);
+    const remaining=1-travel,angle=remaining*1.04;
+    const radius=T.MathUtils.lerp(8.4,entrance.position.z,travel);
+    controls.target.y=T.MathUtils.lerp(15.1,entrance.target.y,travel);
+    camera.position.set(Math.sin(angle)*radius,T.MathUtils.lerp(23.6,entrance.position.y,travel),Math.cos(angle)*radius);
+    return 1-T.MathUtils.smoothstep(progress,.07,.89);
+  }
   function animate(ms){
     frameId=requestAnimationFrame(animate);
     if(document.hidden){before=0;return;}
     const dt=before?Math.min(.14,Math.max(0,(ms-before)/1000)):1/60;before=ms;elapsed+=dt;
-    controls.update();backdrop.uniforms.time.value=elapsed;flakes.material.uniforms.time.value=elapsed;flakes.material.uniforms.pixels.value=dpr*treeScale;tree.update(elapsed,dt,music.sample(),pressed||handOpen,floating,dpr,camera.aspect);album.update(elapsed,dt);
+    const forming=animateEntrance(ms);
+    controls.update();backdrop.uniforms.time.value=elapsed;flakes.material.uniforms.time.value=elapsed;flakes.material.uniforms.pixels.value=dpr*treeScale;tree.update(elapsed,dt,music.sample(),pressed||handOpen,floating,dpr,camera.aspect,forming);album.update(elapsed,dt);
     const heading=(360-controls.getAzimuthalAngle()*180/Math.PI)%360;
     if(Math.abs(heading-lastHeading)>.02){onHeading(heading);lastHeading=heading;}
     composer.render();
@@ -78,7 +110,7 @@ export function createStage(canvas,music,onHeading,onGift){
     if(slow>28&&dpr>.8){dpr=Math.max(.78,dpr*.83);slow=0;resize();}
   }
   frameId=requestAnimationFrame(animate);
-  return {album,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
+  return {album,beginEntrance,finishEntrance,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
     handOpen=f.visible&&f.palm;
     if(!f.visible){if(handHeld)album.release();handHeld=false;if(handVisible)album.clearAim();handVisible=false;return;}
     handVisible=true;

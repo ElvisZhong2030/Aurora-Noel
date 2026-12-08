@@ -96,6 +96,7 @@ function Gx(i) {
 const Hx = `
   uniform float time;
   uniform float spread;
+  uniform float forming;
   uniform float floating;
   uniform float burstWidth;
   uniform float pixels;
@@ -116,11 +117,19 @@ const Hx = `
     float expansion=mix(floating*.76,1.,spread);
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
+    if(forming>0.){
+      float flight=smoothstep(0.,.74+seed*.26,forming);
+      float angle=s+flight*(2.4+seed*1.2)+time*.19;
+      float radius=(3.+seed*9.)*burstWidth;
+      vec3 stream=vec3(cos(angle)*radius,position.y*.52+2.5+sin(angle*2.)*.7,sin(angle)*radius);
+      p=mix(position,stream,flight);
+    }
     float wave=.5+.5*sin(time*(1.3+seed*3.)+s*4.);
-    vBurst=smoothstep(0.06,.78,spread);
+    vBurst=smoothstep(0.06,.78,spread)*(1.-.53*forming);
     float chase=pow(.5+.5*sin(position.y*1.58-time*1.85),3.);
     float sparkle=mix(.67+.68*pow(wave,2.),.93+.21*wave+.23*chase,garland);
     vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst);
+    vColor=mix(vColor,vec3(.92,1.,1.08)*sparkle,forming*.76);
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
     float sparkSize=size+vBurst*(3.8+5.1*seed*seed);
@@ -147,6 +156,7 @@ function yo(i, t = false) {
   const e = new de();
   for (const [a, o] of [["position", 3], ["drift", 3], ["color", 3], ["seed", 1], ["size", 1], ["kind", 1]]) e.setAttribute(a, new jt(i.flatMap((l) => l[a]), o));
   const n = { time: { value: 0 }, spread: { value: 0 }, floating: { value: 0 }, burstWidth: { value: 1 }, pixels: { value: 1 }, audio: { value: 0 }, garland: { value: t ? 1 : 0 } }, s = new _e({ uniforms: n, vertexShader: Hx, fragmentShader: Wx, transparent: true, blending: Qs, depthWrite: false, toneMapped: false }), r = new Ac(e, s);
+  n.forming = {value:0};
   return r.frustumCulled = false, r;
 }
 function Xx(i, t) {
@@ -273,17 +283,24 @@ function Kx(i, t) {
   function m(p) {
     (!g || ["particles", "primary", "accent"].some((E) => g[E] !== p[E])) && (x && (e.remove(x), x.geometry.dispose(), x.material.dispose()), x = yo(Xx(p.particles, p)), e.add(x)), (!g || ["boxes", "bells", "box1", "box2", "bellColor"].some((E) => g[E] !== p[E])) && f.update(p), g = { ...p };
   }
-  return m(t), { root: e, update: m, frame({ time: p, dt: E, spread: M, burstWidth: T, particleWidth = T, floating: R, audio: A, pixels: C, spin: L }) {
+  return m(t), { root: e, update: m, frame({ time: p, dt: E, spread: M, forming=0, burstWidth: T, particleWidth = T, floating: R, audio: A, pixels: C, spin: L }) {
     L !== false && R < 0.05 && (e.rotation.y += E * 0.12), n.visible = R < 0.98;
     const b = Math.max(1e-3, 1 - R);
     n.scale.setScalar(b), n.position.y = (1 - b) * -0.45, l.value = yn.smoothstep(M, 0.04, 0.61), c.visible = l.value < 1;
     const v = 1 + 0.21 * l.value;
-    c.scale.set(v, 1, v), n.visible && f.frame(M, T), d.mesh.rotation.y = L === false ? 0.07 : Math.sin(p * 0.54) * 0.7, d.mesh.rotation.z = L === false ? 0.04 : Math.sin(p * 0.61) * 0.085, d.group.scale.setScalar(1 + A * 0.19), d.lamp.intensity = 3 + A * 12;
+    const reveal=1-yn.smoothstep(forming,.04,.88);
+    for(const part of [f.boxes,f.baubles,u.group]){
+      part.visible=reveal>0;
+      part.scale.setScalar(reveal);
+    }
+    f.boxes.position.y=(dn-.41)*(1-reveal);
+    c.scale.set(v, 1, v), n.visible && f.frame(forming>0?0:M, T), d.mesh.rotation.y = L === false ? 0.07 : Math.sin(p * 0.54) * 0.7, d.mesh.rotation.z = L === false ? 0.04 : Math.sin(p * 0.61) * 0.085, d.group.scale.setScalar(1 + A * 0.19), d.lamp.intensity = 3 + A * 12;
     for (const I of [x, u.points, d.glow]) {
       const N = I.material.uniforms;
       N.time.value = p, N.pixels.value = C, N.audio.value = A;
     }
     const P = x.material.uniforms;
+    P.forming.value = forming;
     P.spread.value = M, P.floating.value = R, P.burstWidth.value = particleWidth;
   } };
 }
