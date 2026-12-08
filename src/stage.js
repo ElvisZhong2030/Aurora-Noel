@@ -83,19 +83,19 @@ export function createStage(canvas,music,onHeading,onGift){
   function animateEntrance(ms){
     if(!entrance)return 0;
     // Let the letter lift out of its envelope before revealing the first camera angle.
-    const progress=T.MathUtils.clamp((ms-entrance.start-2350)/4600,0,1);
+    const progress=T.MathUtils.clamp((ms-entrance.start-2350)/7200,0,1);
     if(progress===1){
       const {done}=entrance;
       finishEntrance();
       done();
       return 0;
     }
-    const travel=T.MathUtils.smootherstep(progress,0,1);
+    const travel=T.MathUtils.smootherstep(progress,0,.83);
     const remaining=1-travel,angle=remaining*1.04;
     const radius=T.MathUtils.lerp(8.4,entrance.position.z,travel);
     controls.target.y=T.MathUtils.lerp(15.1,entrance.target.y,travel);
     camera.position.set(Math.sin(angle)*radius,T.MathUtils.lerp(23.6,entrance.position.y,travel),Math.cos(angle)*radius);
-    return 1-T.MathUtils.smoothstep(progress,.07,.89);
+    return 1-progress;
   }
   function animate(ms){
     frameId=requestAnimationFrame(animate);

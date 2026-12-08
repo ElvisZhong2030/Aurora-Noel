@@ -118,11 +118,16 @@ const Hx = `
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
     if(forming>0.){
-      float flight=smoothstep(0.,.74+seed*.26,forming);
-      float angle=s+flight*(2.4+seed*1.2)+time*.19;
-      float radius=(3.+seed*9.)*burstWidth;
-      vec3 stream=vec3(cos(angle)*radius,position.y*.52+2.5+sin(angle*2.)*.7,sin(angle)*radius);
-      p=mix(position,stream,flight);
+      // Each drift endpoint is independently sampled in a 3D volume.
+      vec3 origin=target*vec3(.91,.62,1.08)+vec3(0.,2.,0.);
+      float start=.25*seed;
+      float end=.62+.38*fract(seed*83.17);
+      float settled=smoothstep(start,end,1.-forming);
+      float loose=1.-settled;
+      vec3 phase=6.283185*fract(seed*vec3(31.23,57.74,79.18));
+      vec3 eddy=sin(phase+time*vec3(.38,.43,.36)+settled*2.6);
+      vec3 bend=sin(phase)*vec3(2.4,1.6,2.4);
+      p=mix(origin,position,settled)+loose*.48*eddy+4.*settled*loose*bend;
     }
     float wave=.5+.5*sin(time*(1.3+seed*3.)+s*4.);
     vBurst=smoothstep(0.06,.78,spread)*(1.-.53*forming);
@@ -286,9 +291,11 @@ function Kx(i, t) {
   return m(t), { root: e, update: m, frame({ time: p, dt: E, spread: M, forming=0, burstWidth: T, particleWidth = T, floating: R, audio: A, pixels: C, spin: L }) {
     L !== false && R < 0.05 && (e.rotation.y += E * 0.12), n.visible = R < 0.98;
     const b = Math.max(1e-3, 1 - R);
-    n.scale.setScalar(b), n.position.y = (1 - b) * -0.45, l.value = yn.smoothstep(M, 0.04, 0.61), c.visible = l.value < 1;
+    n.scale.setScalar(b), n.position.y = (1 - b) * -0.45;
+    l.value = forming>0 ? yn.smoothstep(forming,.02,.38) : yn.smoothstep(M,.04,.61);
+    c.visible = l.value < 1;
     const v = 1 + 0.21 * l.value;
-    const reveal=1-yn.smoothstep(forming,.04,.88);
+    const reveal=1-yn.smoothstep(forming,.04,.33);
     for(const part of [f.boxes,f.baubles,u.group]){
       part.visible=reveal>0;
       part.scale.setScalar(reveal);
