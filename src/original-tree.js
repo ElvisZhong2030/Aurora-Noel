@@ -181,14 +181,30 @@ function qx(i) {
     return new D(Math.cos(p) * M, T, Math.sin(p) * M);
   }
   const s = (x) => new Rc(Array.from({ length: 420 }, (g, m) => n(m / 419, x))), r = s(0.034), a = s(-0.034), o = new Ye({ color: "#f3ad56", metalness: 0.64, roughness: 0.31, emissive: "#ffad48", emissiveIntensity: 0.79 }), l = new Ye({ color: "#dbad72", metalness: 0.67, roughness: 0.34, emissive: "#ffd89e", emissiveIntensity: 0.4 }), c = i ? 490 : 720;
-  t.add(jl(r, 0.019, o, c, 5), jl(a, 0.012, l, c, 5));
+  const strands=[jl(r, 0.019, o, c, 5), jl(a, 0.012, l, c, 5)];
+  t.add(...strands);
   const h = [], u = ["#ffc774", "#ffdf9e", "#fff0c6", "#ff9295", "#83ead7"].map(Re), d = i ? 218 : 326;
   for (let x = 0; x < d; x++) {
     const g = x / (d - 1), m = (x % 3 === 0 ? a : r).getPointAt(g), p = x % 11 === 4 || x % 11 === 8, E = x % 23 === 0, M = u[E ? 2 : p ? x % 2 ? 3 : 4 : x % 3 === 0 ? 1 : 0];
     h.push({ position: m.toArray(), drift: [0, 0, 0], color: M.clone().multiplyScalar(E ? 1.78 : 1.39).toArray(), seed: e(), size: E ? 21 : p ? 11.6 : 8.1 + e() * 3.8, kind: E ? 0.85 : p ? 0.1 : 0 });
   }
   const f = yo(h, true);
-  return t.add(f), { group: t, points: f };
+  t.add(f);
+  function setGatherProgress(progress){
+    // The tubes and bulbs are both sampled by arc length, from base to tip.
+    // Reveal from the tip, which is in view even during the opening close-up.
+    const remaining=1-progress;
+    for(const strand of strands){
+      const geometry=strand.geometry;
+      const hiddenSegments=Math.ceil(c*remaining);
+      const start=hiddenSegments*geometry.index.count/c;
+      geometry.setDrawRange(start,geometry.index.count-start);
+    }
+    const firstBulb=Math.ceil((d-1)*remaining);
+    f.geometry.setDrawRange(firstBulb,d-firstBulb);
+    t.visible=progress>0;
+  }
+  return {group:t,points:f,setGatherProgress};
 }
 function Yx() {
   const i = new De();
@@ -296,7 +312,8 @@ function Kx(i, t) {
     c.visible = l.value < 1;
     const v = 1 + 0.21 * l.value;
     const reveal=1-yn.smoothstep(forming,.04,.33);
-    for(const part of [f.boxes,f.baubles,u.group]){
+    u.setGatherProgress(1-forming);
+    for(const part of [f.boxes,f.baubles]){
       part.visible=reveal>0;
       part.scale.setScalar(reveal);
     }
