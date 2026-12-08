@@ -2,26 +2,26 @@ import React, {useImperativeHandle, useRef, useState} from 'react';
 import './wish-gifts.css';
 
 const wishes = [
-  '愿你在圣诞假期，读到一本舍不得合上的书。',
-  '愿你解出那道难题，也记得看看窗外的星星。',
-  '这学期辛苦啦。今晚的礼物，是一次安心的好梦。',
-  '愿新的一年，你在举手之前，多相信自己一点。',
-  '愿你的草稿纸，装得下算式，也装得下奇思妙想。',
-  '愿你的圣诞心愿，有一个可以一起分享的同桌。',
-  '愿每一次写错的答案，都带你离懂得更近一点。',
-  '愿你在这个冬天，有热可可，有好友，有好奇心。',
-  '愿你合上课本时，还能听见喜欢的那首歌。',
-  '这颗圣诞星送给你，也送给今天勇敢提问的你。',
-  '愿你慢慢找到自己的节奏，像雪花一样自在。',
-  '愿下次翻开笔记，你会发现自己已经走了很远。',
-  'May your Christmas break be full of good books and late breakfasts.',
-  'Stay curious. The best part of a lesson can be your next question.',
-  'May you find a friend who saves you a seat.',
-  'This Christmas, give yourself permission to be a beginner.',
-  'May your pencil sketch a dream in the margin.',
-  'Here’s to small wins, warm mittens, and a fresh page.',
-  'May your next bright idea arrive like the first snow.',
-  'Merry Christmas. You have earned a little time to rest.',
+  '圣诞快乐，愿你和家人平安喜乐。',
+  '愿平安夜的钟声，为你捎来远方的问候。',
+  '祝你圣诞快乐，新年如意！',
+  '愿这个圣诞，有人陪你吃一顿热腾腾的团圆饭。',
+  '愿圣诞树下，有一份让你会心一笑的礼物。',
+  '祝你和挚爱的人，共度一个温暖的平安夜。',
+  '愿今夜的星光照亮归途，家里的灯正为你亮着。',
+  '圣诞快乐！愿你许下的心愿，在来年一一实现。',
+  '送你一声圣诞问候，愿你岁岁安康。',
+  '愿圣诞的欢笑，常伴你和你牵挂的人。',
+  '无论相隔多远，都祝你有个美好的圣诞节。',
+  '愿这个圣诞留给你一段值得珍藏的回忆。',
+  'Merry Christmas to you and your family!',
+  'Wishing you a peaceful Christmas Eve.',
+  'May your home be filled with love and laughter this Christmas.',
+  'Merry Christmas and a Happy New Year!',
+  'Sending you a warm Christmas hug from afar.',
+  'May you spend Christmas with the people you love.',
+  'Wishing you good health and happiness this Christmas.',
+  'May the joy of Christmas stay with you all year.',
 ];
 
 function nextWish(deck) {
@@ -55,7 +55,7 @@ export function WishGifts({ref}) {
   }), []);
   return <div className="wish-sky" aria-live="polite" aria-relevant="additions">
     {gifts.map(gift=><div key={gift.id} className="wish-drop"
-      style={{'--x':gift.x,'--height':gift.height+'%','--tilt':gift.tilt+'deg','--wrap':gift.hue}}
+      style={{'--x':gift.x,'--height':gift.height+'%', '--fall-distance':gift.height+'dvh','--tilt':gift.tilt+'deg','--wrap':gift.hue}}
       onAnimationEnd={e=>{if(e.target===e.currentTarget&&e.animationName==='wish-lifetime')
         setGifts(current=>current.filter(item=>item.id!==gift.id));}}>
       <div className="wish-fall">
