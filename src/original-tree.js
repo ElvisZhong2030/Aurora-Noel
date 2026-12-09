@@ -97,6 +97,7 @@ const Hx = `
   uniform float time;
   uniform float spread;
   uniform float forming;
+  uniform float openingPaletteWeight;
   uniform float floating;
   uniform float burstWidth;
   uniform float pixels;
@@ -134,7 +135,11 @@ const Hx = `
     float chase=pow(.5+.5*sin(position.y*1.58-time*1.85),3.);
     float sparkle=mix(.67+.68*pow(wave,2.),.93+.21*wave+.23*chase,garland);
     vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst);
-    vColor=mix(vColor,vec3(.92,1.,1.08)*sparkle,forming*.76);
+    if(openingPaletteWeight>0.){
+      float goldAccent=step(.88,fract(seed*47.13));
+      vec3 openingColor=mix(vec3(.96,.84,.69),vec3(1.,.64,.29),goldAccent);
+      vColor=mix(vColor,openingColor*(sparkle+audio*.35),openingPaletteWeight);
+    }
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
     float sparkSize=size+vBurst*(3.8+5.1*seed*seed);
@@ -162,6 +167,7 @@ function yo(i, t = false) {
   for (const [a, o] of [["position", 3], ["drift", 3], ["color", 3], ["seed", 1], ["size", 1], ["kind", 1]]) e.setAttribute(a, new jt(i.flatMap((l) => l[a]), o));
   const n = { time: { value: 0 }, spread: { value: 0 }, floating: { value: 0 }, burstWidth: { value: 1 }, pixels: { value: 1 }, audio: { value: 0 }, garland: { value: t ? 1 : 0 } }, s = new _e({ uniforms: n, vertexShader: Hx, fragmentShader: Wx, transparent: true, blending: Qs, depthWrite: false, toneMapped: false }), r = new Ac(e, s);
   n.forming = {value:0};
+  n.openingPaletteWeight = {value:0};
   return r.frustumCulled = false, r;
 }
 function Xx(i, t) {
@@ -336,6 +342,7 @@ function Kx(i, t) {
     }
     const P = x.material.uniforms;
     P.forming.value = forming;
+    P.openingPaletteWeight.value = forming>0 ? l.value : 0;
     P.spread.value = M, P.floating.value = R, P.burstWidth.value = particleWidth;
   } };
 }
