@@ -287,7 +287,23 @@ function Zx(i) {
     h.count = c.count = C.bells, u.count = C.bells, d.count = f.count = x.count = C.boxes, g.count = C.boxes * 2;
     for (const V of [h, d, f, x, g]) V.instanceColor && (V.instanceColor.needsUpdate = true);
   }
-  return { boxes: n, baubles: s, update: A, frame(C, L) {
+  const ornamentMaterials=[r,a,o,l];
+  let lastOpacity=1;
+  function setOpacity(opacity){
+    if(opacity===lastOpacity)return;
+    lastOpacity=opacity;
+    n.visible=s.visible=opacity>0;
+    for(const material of ornamentMaterials){
+      material.opacity=opacity;
+      const blending=opacity>0 && opacity<1;
+      if(material.transparent!==blending){
+        material.transparent=blending;
+        material.depthWrite=!blending;
+        material.needsUpdate=true;
+      }
+    }
+  }
+  return { boxes: n, baubles: s, setOpacity, update: A, frame(C, L) {
     T(h.count, C, L), R(d.count, C, L);
   } };
 }
@@ -304,7 +320,7 @@ function Kx(i, t) {
   function m(p) {
     (!g || ["particles", "primary", "accent"].some((E) => g[E] !== p[E])) && (x && (e.remove(x), x.geometry.dispose(), x.material.dispose()), x = yo(Xx(p.particles, p)), e.add(x)), (!g || ["boxes", "bells", "box1", "box2", "bellColor"].some((E) => g[E] !== p[E])) && f.update(p), g = { ...p };
   }
-  return m(t), { root: e, update: m, frame({ time: p, dt: E, spread: M, forming=0, burstWidth: T, particleWidth = T, floating: R, audio: A, pixels: C, spin: L, autoTurn=true }) {
+  return m(t), { root: e, update: m, setOrnamentOpacity:f.setOpacity, frame({ time: p, dt: E, spread: M, forming=0, burstWidth: T, particleWidth = T, floating: R, audio: A, pixels: C, spin: L, autoTurn=true }) {
     autoTurn && L !== false && R < 0.05 && (e.rotation.y += E * 0.12), n.visible = R < 0.98;
     const b = Math.max(1e-3, 1 - R);
     n.scale.setScalar(b), n.position.y = (1 - b) * -0.45;
@@ -312,9 +328,7 @@ function Kx(i, t) {
     c.visible = l.value < 1;
     const v = 1 + 0.21 * l.value;
     u.setGatherProgress(1-forming);
-    // Bring each complete ornament in from its own scattered position.
-    const ornamentSpread=forming>0 ? .78*yn.smoothstep(forming,0,1) : M;
-    if(n.visible) f.frame(ornamentSpread,T);
+    if(n.visible) f.frame(forming>0?0:M,T);
     c.scale.set(v, 1, v), d.mesh.rotation.y = L === false ? 0.07 : Math.sin(p * 0.54) * 0.7, d.mesh.rotation.z = L === false ? 0.04 : Math.sin(p * 0.61) * 0.085, d.group.scale.setScalar(1 + A * 0.19), d.lamp.intensity = 3 + A * 12;
     for (const I of [x, u.points, d.glow]) {
       const N = I.material.uniforms;
