@@ -26,7 +26,6 @@ export function makeTree(scene, lite) {
   let spread=0, floating=0, amplitude=0;
   let handSteering=false;
   return {
-    setOrnamentOpacity:tree.setOrnamentOpacity,
     steer(pointing,radians=0) {
       handSteering=Boolean(pointing);
       if(handSteering)tree.root.rotation.y+=radians;

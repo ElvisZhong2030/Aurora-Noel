@@ -70,12 +70,10 @@ export function createStage(canvas,music,onHeading,onGift){
   function beginEntrance(done){
     if(entrance)return;
     entrance={start:performance.now(),position:camera.position.clone(),target:controls.target.clone(),done};
-    tree.setOrnamentOpacity(0);
     controls.enabled=false;
   }
   function finishEntrance(){
     if(!entrance)return;
-    tree.setOrnamentOpacity(1);
     camera.position.copy(entrance.position);
     controls.target.copy(entrance.target);
     controls.enabled=true;
@@ -86,10 +84,9 @@ export function createStage(canvas,music,onHeading,onGift){
     if(!entrance)return 0;
     // Let the letter lift out of its envelope before revealing the first camera angle.
     const sinceLetter=ms-entrance.start-2350;
-    const gatherMs=7200,fadeMs=1500;
+    const gatherMs=7200;
     const progress=T.MathUtils.clamp(sinceLetter/gatherMs,0,1);
-    tree.setOrnamentOpacity(T.MathUtils.smoothstep(sinceLetter,gatherMs,gatherMs+fadeMs));
-    if(sinceLetter>=gatherMs+fadeMs){
+    if(progress===1){
       const {done}=entrance;
       finishEntrance();
       done();
