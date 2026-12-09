@@ -136,8 +136,11 @@ const Hx = `
     float sparkle=mix(.67+.68*pow(wave,2.),.93+.21*wave+.23*chase,garland);
     vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst);
     if(openingPaletteWeight>0.){
-      float goldAccent=step(.88,fract(seed*47.13));
-      vec3 openingColor=mix(vec3(.96,.84,.69),vec3(1.,.64,.29),goldAccent);
+      float palettePick=fract(seed*47.);
+      vec3 openingColor=vec3(.94,.94,.92);
+      if(palettePick>=.80) openingColor=vec3(.20,.64,1.);
+      else if(palettePick>=.59) openingColor=vec3(.96,.065,.085);
+      else if(palettePick>=.34) openingColor=vec3(1.,.72,.12);
       vColor=mix(vColor,openingColor*(sparkle+audio*.35),openingPaletteWeight);
     }
     vKind=kind;
