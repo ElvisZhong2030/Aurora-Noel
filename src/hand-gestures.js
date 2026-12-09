@@ -35,7 +35,7 @@ function fingerExtension(hand, base) {
 }
 
 export function createGestureFilter() {
-  let pinch, open, closed, point, lastSeen, missing;
+  let pinch, open, closed, point, lastSeen, missing, rotationX;
   // Only a visibly released pose rearms a present. A camera dropout while
   // the V sign is held must not behave like a second gesture.
   const victory = hold(140, 120, 3);
@@ -44,6 +44,7 @@ export function createGestureFilter() {
     open = hold(60, 60);
     closed = hold(120, 60, 3);
     point = null;
+    rotationX = null;
     lastSeen = -Infinity;
     missing = false;
   };
@@ -51,12 +52,14 @@ export function createGestureFilter() {
   return function interpret(image, world, now, aspect = 1) {
     if (!image?.length) {
       missing = true;
+      rotationX = null;
       victory.interrupt();
       if (now - lastSeen >= 60) reset();
       else { pinch.interrupt(); open.interrupt(); closed.interrupt(); }
       return {
         visible: Boolean(point), x: point?.x ?? 0.5, y: point?.y ?? 0.5,
         pinched: pinch.active, palm: open.active, fist: closed.active, victory:false, dropGift:false,
+        pointing:false, turnRadians:0,
       };
     }
     if (missing && now - lastSeen >= 60) reset();
@@ -79,6 +82,19 @@ export function createGestureFilter() {
     const wasVictory = victory.active;
     const isVictory = victory.update(vPose, now);
     const x = clamp(1 - image[8].x, 0, 1), y = clamp(image[8].y, 0, 1);
+    const pointing = extension[0] > 0 && extension.slice(1).every(level=>level===0)
+      && ratio > .35 && !pinched && !palm && !fist && !isVictory;
+    let turnRadians = 0;
+    if (!pointing) rotationX = null;
+    else if (rotationX === null || now-lastSeen > 250) rotationX = x;
+    else {
+      // Mirrored screen x. Negative yaw is clockwise when viewed from above.
+      const dx = x-rotationX;
+      if (Math.abs(dx) >= .004) {
+        turnRadians = dx * 2 * Math.PI;
+        rotationX = x;
+      }
+    }
     if (point) {
       const dt = clamp((now - lastSeen) / 1000, 0.008, 0.12);
       const speed = Math.hypot(x - point.x, y - point.y) / dt;
@@ -93,6 +109,6 @@ export function createGestureFilter() {
     }
     lastSeen = now;
     return { visible: true, ...point, pinched: !fist && pinched, palm: !pinched && palm, fist,
-      victory:isVictory && vPose, dropGift:isVictory && !wasVictory };
+      victory:isVictory && vPose, dropGift:isVictory && !wasVictory, pointing, turnRadians };
   };
 }

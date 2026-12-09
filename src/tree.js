@@ -24,7 +24,12 @@ export function makeTree(scene, lite) {
   scene.add(anchor);
 
   let spread=0, floating=0, amplitude=0;
+  let handSteering=false;
   return {
+    steer(pointing,radians=0) {
+      handSteering=Boolean(pointing);
+      if(handSteering)tree.root.rotation.y+=radians;
+    },
     config(c) { tree.update(settings(c)); },
     update(time,dt,beat,hold,floatMode,pixels,aspect,forming=0) {
       spread=MathUtils.damp(spread,Number(hold),hold?7.6:5.9,dt);
@@ -34,7 +39,7 @@ export function makeTree(scene, lite) {
       amplitude=MathUtils.damp(amplitude,beat,6,dt);
       const burstWidth=MathUtils.clamp(aspect*.81,.43,1);
       tree.frame({time,dt,spread:Math.max(spread,forming),forming,burstWidth,particleWidth:burstWidth*(1-.14*spread),
-        floating,audio:amplitude,pixels:pixels*treeScale,spin:true});
+        floating,audio:amplitude,pixels:pixels*treeScale,spin:true,autoTurn:!handSteering});
       floor.ringMaterial.opacity=.18+.045*Math.sin(time*.8);
     }
   };

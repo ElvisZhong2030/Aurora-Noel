@@ -111,6 +111,7 @@ export function createStage(canvas,music,onHeading,onGift){
   }
   frameId=requestAnimationFrame(animate);
   return {album,beginEntrance,finishEntrance,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
+    tree.steer(f.visible&&f.pointing,f.turnRadians);
     handOpen=f.visible&&f.palm;
     if(!f.visible){if(handHeld)album.release();handHeld=false;if(handVisible)album.clearAim();handVisible=false;return;}
     handVisible=true;

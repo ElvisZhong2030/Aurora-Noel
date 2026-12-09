@@ -85,3 +85,28 @@ for (const other of [hand(.2),hand(1),hand(1,true)]) {
   for (const t of [0,80,160,240]) assert.equal(check(other,other,t).dropGift,false);
 }
 console.log('Passed V-sign confirmation, one gift per pose, dropout, jitter and rearming.');
+
+const steering = createGestureFilter();
+const indexOnly = hand(1);
+for (const tip of [12,16,20]) indexOnly[tip].y = .59;
+function sweep(offset, time, pose=indexOnly) {
+  const image = pose.map(p=>({...p,x:p.x+offset}));
+  return steering(image,pose,time);
+}
+assert.equal(sweep(0,0).pointing,true);
+assert.equal(sweep(.001,16).turnRadians,0);
+assert.ok(Math.abs(sweep(.25,32).turnRadians+Math.PI/2)<1e-8);
+assert.equal(sweep(.25,48).turnRadians,0);
+assert.ok(Math.abs(sweep(.125,64).turnRadians-Math.PI/4)<1e-8);
+steering(null,null,75);
+assert.equal(sweep(-.1,90).turnRadians,0);
+assert.equal(sweep(.2,500).turnRadians,0);
+const nearPinch=indexOnly.map(p=>({...p}));
+nearPinch[4]={...nearPinch[8]};
+for(const pose of [nearPinch,scissors,hand(1),hand(1,true)]){
+  const f=sweep(.1,520,pose);
+  assert.equal(f.pointing,false);
+  assert.equal(f.turnRadians,0);
+}
+assert.equal(sweep(.3,560).turnRadians,0);
+console.log('Passed mirrored left/right turns, proportional angles, stationary pointing and gesture reacquisition.');
