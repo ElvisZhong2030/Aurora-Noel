@@ -18,6 +18,7 @@ export function createStage(canvas,music,onHeading,onGift){
   controls.enablePan=false;controls.enableDamping=true;controls.dampingFactor=.085;controls.rotateSpeed=1;
   controls.minDistance=8*treeScale;controls.maxDistance=45*treeScale;controls.minPolarAngle=.55;controls.maxPolarAngle=Math.PI*.55;
   controls.target.set(0,.74*treeScale+treeOffset,0);camera.position.set(0,3.45*treeScale+treeOffset,29.5*treeScale);controls.update();
+  controls.saveState();
   const pmrem=new T.PMREMGenerator(renderer),room=new RoomEnvironment(),env=pmrem.fromScene(room,.032);
   scene.environment=env.texture;scene.environmentIntensity=.39;room.dispose();pmrem.dispose();
   scene.add(new T.HemisphereLight(0xb0e2f4,0x323b36,1.23));
@@ -35,7 +36,8 @@ export function createStage(canvas,music,onHeading,onGift){
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight,mobile=w<=700;
     backdrop.resize(w,h);camera.aspect=w/h;camera.fov=40;
-    if(initialFraming){camera.position.z=(mobile?Math.min(44,Math.max(40,19.7/camera.aspect)):29.5)*treeScale;controls.update();initialFraming=false;}
+    controls.position0.z=(mobile?Math.min(44,Math.max(40,19.7/camera.aspect)):29.5)*treeScale;
+    if(initialFraming){camera.position.z=controls.position0.z;controls.update();initialFraming=false;}
     const shift=mobile?0:w*.083;
     camera.setViewOffset(w,h,-shift,mobile?h*.095:-h*.005,w,h);camera.updateProjectionMatrix();
     renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);composer.setPixelRatio(dpr);composer.setSize(w,h);
@@ -112,7 +114,15 @@ export function createStage(canvas,music,onHeading,onGift){
     if(slow>28&&dpr>.8){dpr=Math.max(.78,dpr*.83);slow=0;resize();}
   }
   frameId=requestAnimationFrame(animate);
-  return {album,beginEntrance,finishEntrance,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
+  function resetView(){
+    resetInput();
+    controls.enableDamping=false;
+    controls.update();
+    controls.reset();
+    controls.enableDamping=true;
+    tree.resetRotation();
+  }
+  return {album,beginEntrance,finishEntrance,resetView,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
     tree.steer(f.visible&&f.pointing,f.turnRadians);
     handOpen=f.visible&&f.palm;
     if(!f.visible){if(handHeld)album.release();handHeld=false;if(handVisible)album.clearAim();handVisible=false;return;}

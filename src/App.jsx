@@ -10,7 +10,7 @@ import {ChristmasCountdown} from './ChristmasCountdown.jsx';
 import {WishGifts} from './WishGifts.jsx';
 const bearings = ['N','NE','E','SE','S','SW','W','NW'];
 const scenes=[['tree','tree','圣诞树'],['float','spark','星光漂浮']];
-const panelPages=[['guide','操作指南'],['scene','布置'],['album','相册'],['music','音乐']];
+const panelPages=[['guide','操作指南'],['scene','布置'],['album','相册'],['music','音乐'],['settings','设置']];
 const guideGroups=[
   ['鼠标与触屏','mouse',[['旋转视角','拖动画面'],['拉近或拉远','滚轮或双指缩放'],['绽放星光','按住画面，松开聚拢'],['查看照片','悬停或轻点相框'],['落下礼物','单击鼠标右键']]],
   ['摄像头手势','hand',[['食指横划','左划顺时针，右划逆时针；划得越远转得越多'],['抓取照片','对准相框，拇指与食指捏合'],['绽放星光','张开手掌'],['落下礼物','比出 ✌ 剪刀手']]]
@@ -38,6 +38,12 @@ export default function App(){
   useEffect(()=>{const close=e=>{if(e.key==='Escape')setPanel('');};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[]);
   function set(key,value){setCfg(c=>({...c,[key]:value}));}
   function togglePanel(p){setPanel(prev=>prev===p?'':p);}
+  function resetScene(){
+    setCfg({...defaults});
+    setMode('tree');
+    stage.current.resetView();
+    msg('已恢复默认布置和视角');
+  }
   function skipOpening(){stage.current?.finishEntrance();setOpening(false);}
   function stopCamera(){camSession.current?.abort();camSession.current=null;stage.current?.hand(emptyHand);cursor.current.style.opacity=0;setCam('off');setStatus('摄像头未启用');}
   async function camera(){
@@ -79,6 +85,7 @@ export default function App(){
       {panel==='scene'&&<><Range label="星光粒子" value={cfg.count} min={1000} max={10000} step={100} onChange={v=>set('count',v)}/><div className="palette">{[['gold','主色'],['accent','点缀色']].map(([k,t])=><label key={k}>{t}<input type="color" aria-label={t} value={cfg[k]} onChange={e=>set(k,e.target.value)}/></label>)}</div><Range label="金属礼盒" value={cfg.gifts} min={0} max={600} onChange={v=>set('gifts',v)}/><Range label="玻璃彩球" value={cfg.balls} min={0} max={600} onChange={v=>set('balls',v)}/><button className="text-btn" onClick={()=>setCfg({...defaults})}>恢复默认布置</button></>}
       {panel==='album'&&<><p>照片保存在此浏览器中，添加后会环绕树身。</p><input ref={upload} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={e=>add(e.target.files)}/><button className="drop" disabled={busy||!ready} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)add(e.dataTransfer.files);}} onClick={()=>upload.current.click()}><Icon name="upload"/><strong>{busy?'正在装框…':'添加照片'}</strong><small>JPG / PNG / WEBP</small></button><div className="thumbs">{rows.map(r=><figure key={r.id}><img src={r.url} alt={r.name}/><button aria-label={'移除 '+r.name} onClick={async()=>{try{setRows(await stage.current.album.remove(r.id));}catch(e){msg(e.message);}}}>×</button></figure>)}</div></>}
       {panel==='music'&&<><p>播放支持跨域访问的音频链接。连接失败时将切回内置曲目。</p><form onSubmit={async e=>{e.preventDefault();try{const ok=await sound.current.url(address);msg(ok?'已连接外链音乐':'连接失败，已切回内置曲目');}catch(err){msg(err.message);}}}><label className="field-label" htmlFor="url">音频地址</label><input id="url" type="url" required placeholder="https://…" value={address} onChange={e=>setAddress(e.target.value)}/><button className="confirm">连接并播放</button></form><button className="text-btn" onClick={()=>audioAction('next')}>切换内置曲目</button></>}
+      {panel==='settings'&&<><p>恢复默认配色、粒子和装饰数量，并回到圣诞树的初始视角。</p><button className="confirm" disabled={!ready} onClick={resetScene}>重置场景</button></>}
       </div>
     </section>}
     <section className={'player '+(track.playing?'playing':'')} aria-label="音乐播放器"><button className="art-btn" title="音乐设置" aria-label="音乐设置" onClick={()=>togglePanel('music')}><Cover/></button><button className="track-name" title="选择音乐或添加外链" onClick={()=>togglePanel('music')}><small><Icon name="headphones" size={12}/>冬夜原声</small><strong>{track.title}</strong><em>{track.english}</em></button><button className="play-btn" aria-label={track.playing?'暂停':'播放'} onClick={()=>audioAction('toggle')}><Icon name={track.playing?'pause':'play'} size={18}/></button><Button icon="next" label="下一首" onClick={()=>audioAction('next')}/></section>
