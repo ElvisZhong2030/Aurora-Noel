@@ -311,14 +311,11 @@ function Kx(i, t) {
     l.value = forming>0 ? yn.smoothstep(forming,.02,.38) : yn.smoothstep(M,.04,.61);
     c.visible = l.value < 1;
     const v = 1 + 0.21 * l.value;
-    const reveal=1-yn.smoothstep(forming,.04,.33);
     u.setGatherProgress(1-forming);
-    for(const part of [f.boxes,f.baubles]){
-      part.visible=reveal>0;
-      part.scale.setScalar(reveal);
-    }
-    f.boxes.position.y=(dn-.41)*(1-reveal);
-    c.scale.set(v, 1, v), n.visible && f.frame(forming>0?0:M, T), d.mesh.rotation.y = L === false ? 0.07 : Math.sin(p * 0.54) * 0.7, d.mesh.rotation.z = L === false ? 0.04 : Math.sin(p * 0.61) * 0.085, d.group.scale.setScalar(1 + A * 0.19), d.lamp.intensity = 3 + A * 12;
+    // Bring each complete ornament in from its own scattered position.
+    const ornamentSpread=forming>0 ? .78*yn.smoothstep(forming,0,1) : M;
+    if(n.visible) f.frame(ornamentSpread,T);
+    c.scale.set(v, 1, v), d.mesh.rotation.y = L === false ? 0.07 : Math.sin(p * 0.54) * 0.7, d.mesh.rotation.z = L === false ? 0.04 : Math.sin(p * 0.61) * 0.085, d.group.scale.setScalar(1 + A * 0.19), d.lamp.intensity = 3 + A * 12;
     for (const I of [x, u.points, d.glow]) {
       const N = I.material.uniforms;
       N.time.value = p, N.pixels.value = C, N.audio.value = A;
