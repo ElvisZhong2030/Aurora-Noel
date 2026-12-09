@@ -138,8 +138,8 @@ const Hx = `
     if(openingPaletteWeight>0.){
       float palettePick=fract(seed*47.);
       vec3 openingColor=vec3(.94,.94,.92);
-      if(palettePick>=.90) openingColor=vec3(.20,.64,1.);
-      else if(palettePick>=.65) openingColor=vec3(.96,.065,.085);
+      if(palettePick>=.93) openingColor=vec3(.20,.64,1.);
+      else if(palettePick>=.67) openingColor=vec3(.96,.065,.085);
       else if(palettePick>=.34) openingColor=vec3(1.,.64,.16);
       vColor=mix(vColor,openingColor*(sparkle+audio*.35),openingPaletteWeight);
     }
