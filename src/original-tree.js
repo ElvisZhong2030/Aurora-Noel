@@ -298,7 +298,6 @@ function Zx(i) {
       const blending=opacity>0 && opacity<1;
       if(material.transparent!==blending){
         material.transparent=blending;
-        material.depthWrite=!blending;
         material.needsUpdate=true;
       }
     }
