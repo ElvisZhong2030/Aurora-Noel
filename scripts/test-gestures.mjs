@@ -93,7 +93,7 @@ function sweep(offset, time, pose=indexOnly) {
   const image = pose.map(p=>({...p,x:p.x+offset}));
   return steering(image,pose,time);
 }
-assert.equal(sweep(0,0).pointing,true);
+assert.equal(sweep(0,0).steering,true);
 assert.equal(sweep(.001,16).turnRadians,0);
 assert.ok(Math.abs(sweep(.25,32).turnRadians+Math.PI/2)<1e-8);
 assert.equal(sweep(.25,48).turnRadians,0);
@@ -103,10 +103,17 @@ assert.equal(sweep(-.1,90).turnRadians,0);
 assert.equal(sweep(.2,500).turnRadians,0);
 const nearPinch=indexOnly.map(p=>({...p}));
 nearPinch[4]={...nearPinch[8]};
-for(const pose of [nearPinch,scissors,hand(1),hand(1,true)]){
+for(const pose of [nearPinch,scissors,hand(1,true)]){
   const f=sweep(.1,520,pose);
-  assert.equal(f.pointing,false);
+  assert.equal(f.steering,false);
   assert.equal(f.turnRadians,0);
 }
 assert.equal(sweep(.3,560).turnRadians,0);
-console.log('Passed mirrored left/right turns, proportional angles, stationary pointing and gesture reacquisition.');
+const stable=hand(1), trackPalm=createGestureFilter();
+trackPalm(stable,stable,0);
+const fingertipOnly=stable.map(p=>({...p}));
+fingertipOnly[8].x+=.15;
+assert.equal(trackPalm(fingertipOnly,stable,17).turnRadians,0);
+const raised=stable.map(p=>({...p,y:p.y-.12}));
+assert.ok(Math.abs(trackPalm(raised,stable,34).tiltRadians+.12*Math.PI)<1e-8);
+console.log('Passed whole-hand horizontal and vertical movement, fingertip isolation and pose changes.');

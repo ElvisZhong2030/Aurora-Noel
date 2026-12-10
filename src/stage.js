@@ -122,8 +122,15 @@ export function createStage(canvas,music,onHeading,onGift){
     controls.enableDamping=true;
     tree.resetRotation();
   }
+  const handOrbit=new T.Spherical(),cameraOffset=new T.Vector3();
   return {album,beginEntrance,finishEntrance,resetView,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
-    tree.steer(f.visible&&f.pointing,f.turnRadians);
+    tree.steer(f.visible,f.turnRadians);
+    if(f.steering && f.tiltRadians){
+      handOrbit.setFromVector3(cameraOffset.subVectors(camera.position,controls.target));
+      handOrbit.phi=T.MathUtils.clamp(handOrbit.phi-f.tiltRadians,controls.minPolarAngle,controls.maxPolarAngle);
+      camera.position.copy(cameraOffset.setFromSpherical(handOrbit)).add(controls.target);
+      controls.update();
+    }
     handOpen=f.visible&&f.palm;
     if(!f.visible){if(handHeld)album.release();handHeld=false;if(handVisible)album.clearAim();handVisible=false;return;}
     handVisible=true;

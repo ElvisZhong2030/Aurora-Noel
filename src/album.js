@@ -332,7 +332,20 @@ export function createAlbum(scene, renderer, camera) {
     }),
     aim,
     tap() { pinned = aimed === pinned ? null : aimed; },
-    grab() { if (!held) held = aimed; return Boolean(held); },
+    grab() {
+      if (!held) held = aimed;
+      if (!held && input === 'hand') {
+        let best = Infinity;
+        for (const photo of photos) {
+          if (!photo.placed) continue;
+          const screen = local.copy(photo.group.position).project(camera);
+          if (Math.abs(screen.x)>1 || Math.abs(screen.y)>1 || Math.abs(screen.z)>1) continue;
+          const distance = ((screen.x-cursor.x)*camera.aspect)**2 + (screen.y-cursor.y)**2;
+          if (distance<best) { best=distance; held=photo; }
+        }
+      }
+      return Boolean(held);
+    },
     release() { held = null; },
     clearAim() { hovered = aimed = null; },
     update(time, dt) {

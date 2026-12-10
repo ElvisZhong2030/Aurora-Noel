@@ -35,7 +35,7 @@ function fingerExtension(hand, base) {
 }
 
 export function createGestureFilter() {
-  let pinch, open, closed, point, lastSeen, missing, rotationX;
+  let pinch, open, closed, point, lastSeen, missing, palmAnchor;
   // Only a visibly released pose rearms a present. A camera dropout while
   // the V sign is held must not behave like a second gesture.
   const victory = hold(140, 120, 3);
@@ -44,7 +44,7 @@ export function createGestureFilter() {
     open = hold(60, 60);
     closed = hold(120, 60, 3);
     point = null;
-    rotationX = null;
+    palmAnchor = null;
     lastSeen = -Infinity;
     missing = false;
   };
@@ -52,14 +52,14 @@ export function createGestureFilter() {
   return function interpret(image, world, now, aspect = 1) {
     if (!image?.length) {
       missing = true;
-      rotationX = null;
+      palmAnchor = null;
       victory.interrupt();
       if (now - lastSeen >= 60) reset();
       else { pinch.interrupt(); open.interrupt(); closed.interrupt(); }
       return {
         visible: Boolean(point), x: point?.x ?? 0.5, y: point?.y ?? 0.5,
         pinched: pinch.active, palm: open.active, fist: closed.active, victory:false, dropGift:false,
-        pointing:false, turnRadians:0,
+        steering:false, turnRadians:0, tiltRadians:0,
       };
     }
     if (missing && now - lastSeen >= 60) reset();
@@ -81,20 +81,21 @@ export function createGestureFilter() {
       apart > Math.max(.32 * width, 1.20 * distance(hand[6], hand[10]));
     const wasVictory = victory.active;
     const isVictory = victory.update(vPose, now);
-    const x = clamp(1 - image[8].x, 0, 1), y = clamp(image[8].y, 0, 1);
-    const pointing = extension[0] > 0 && extension.slice(1).every(level=>level===0)
-      && ratio > .35 && !pinched && !palm && !fist && !isVictory;
-    let turnRadians = 0;
-    if (!pointing) rotationX = null;
-    else if (rotationX === null || now-lastSeen > 250) rotationX = x;
-    else {
-      // Mirrored screen x. Negative yaw is clockwise when viewed from above.
-      const dx = x-rotationX;
-      if (Math.abs(dx) >= .004) {
-        turnRadians = dx * 2 * Math.PI;
-        rotationX = x;
-      }
-    }
+    const closingPinch=pinched || ratio<=.35;
+    const x=clamp(1-(pinched?(image[4].x+image[8].x)/2:image[8].x),0,1);
+    const y=clamp(pinched?(image[4].y+image[8].y)/2:image[8].y,0,1);
+    const steering=!closingPinch && !curled && !fist && !vPose && !isVictory;
+    let turnRadians=0, tiltRadians=0;
+    if(steering){
+      // Wrist and four knuckles track translation without reacting to fingertip motion.
+      const bases=[0,5,9,13,17];
+      const px=1-bases.reduce((sum,i)=>sum+image[i].x,0)/bases.length;
+      const py=bases.reduce((sum,i)=>sum+image[i].y,0)/bases.length;
+      if(!palmAnchor || now-lastSeen>250) palmAnchor={x:px,y:py};
+      const dx=px-palmAnchor.x, dy=py-palmAnchor.y;
+      if(Math.abs(dx)>=.004){turnRadians=dx*2*Math.PI;palmAnchor.x=px;}
+      if(Math.abs(dy)>=.004){tiltRadians=dy*Math.PI;palmAnchor.y=py;}
+    }else palmAnchor=null;
     if (point) {
       const dt = clamp((now - lastSeen) / 1000, 0.008, 0.12);
       const speed = Math.hypot(x - point.x, y - point.y) / dt;
@@ -109,6 +110,6 @@ export function createGestureFilter() {
     }
     lastSeen = now;
     return { visible: true, ...point, pinched: !fist && pinched, palm: !pinched && palm, fist,
-      victory:isVictory && vPose, dropGift:isVictory && !wasVictory, pointing, turnRadians };
+      victory:isVictory && vPose, dropGift:isVictory && !wasVictory, steering, turnRadians, tiltRadians };
   };
 }

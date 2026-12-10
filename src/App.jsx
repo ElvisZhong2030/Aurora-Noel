@@ -13,7 +13,7 @@ const scenes=[['tree','tree','圣诞树'],['float','spark','星光漂浮']];
 const panelPages=[['guide','操作指南'],['scene','布置'],['album','相册'],['music','音乐'],['settings','设置']];
 const guideGroups=[
   ['鼠标与触屏','mouse',[['旋转视角','拖动画面'],['拉近或拉远','滚轮或双指缩放'],['绽放星光','按住画面，松开聚拢'],['查看照片','悬停或轻点相框'],['落下礼物','单击鼠标右键']]],
-  ['摄像头手势','hand',[['食指横划','左划顺时针，右划逆时针；划得越远转得越多'],['抓取照片','对准相框，拇指与食指捏合'],['绽放星光','张开手掌'],['落下礼物','比出 ✌ 剪刀手']]]
+  ['摄像头手势','hand',[['旋转圣诞树','整只手左右或上下移动'],['选择照片','拇指与食指捏合选最近的相框，松开归位'],['绽放星光','张开手掌'],['落下礼物','比出 ✌ 剪刀手']]]
 ];
 const emptyHand={visible:false,pinched:false,palm:false,fist:false};
 function Button({icon,label,onClick,className='',...rest}){return <button className={'icon-btn '+className} title={label} aria-label={label} onClick={onClick} {...rest}><Icon name={icon}/></button>;}

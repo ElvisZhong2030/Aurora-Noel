@@ -27,8 +27,8 @@ export function makeTree(scene, lite) {
   let handSteering=false;
   return {
     resetRotation(){tree.root.rotation.y=0;},
-    steer(pointing,radians=0) {
-      handSteering=Boolean(pointing);
+    steer(handVisible,radians=0) {
+      handSteering=Boolean(handVisible);
       if(handSteering)tree.root.rotation.y+=radians;
     },
     config(c) { tree.update(settings(c)); },
