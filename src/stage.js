@@ -46,6 +46,8 @@ export function createStage(canvas,music,onHeading,onGift){
   }
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   let pressed=false,handOpen=false,floating=false,handHeld=false,handVisible=false,elapsed=0,before=0,lastHeading=-10,slow=0,frames=0,frameId;
+  const handOrbit=new T.Spherical(),cameraOffset=new T.Vector3();
+  const remainingTurn=new T.Vector2();
   const active=new Set(),events=new AbortController(),opt={signal:events.signal};
   function aim(e){const rect=canvas.getBoundingClientRect();return album.aim((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2,e.pointerType==='touch'?'touch':'mouse');}
   canvas.addEventListener('pointerdown',e=>{
@@ -65,7 +67,7 @@ export function createStage(canvas,music,onHeading,onGift){
     if(!active.size&&e.pointerType!=='touch')canvas.style.cursor=aim(e)?'zoom-in':'grab';
   },opt);
   canvas.addEventListener('pointerleave',()=>album.clearAim(),opt);
-  function resetInput(){active.clear();pressed=false;album.release();album.clearAim();}
+  function resetInput(){active.clear();pressed=false;handHeld=false;handOpen=false;handVisible=false;remainingTurn.set(0,0);album.release();album.clearAim();}
   window.addEventListener('blur',resetInput,opt);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput();},opt);
   let entrance=null;
@@ -106,6 +108,15 @@ export function createStage(canvas,music,onHeading,onGift){
     if(document.hidden){before=0;return;}
     const dt=before?Math.min(.14,Math.max(0,(ms-before)/1000)):1/60;before=ms;elapsed+=dt;
     const forming=animateEntrance(ms);
+    // Camera detections arrive between draws. Consume each displacement over render frames.
+    const blend=-Math.expm1(-dt/.072);
+    tree.steer(handVisible,remainingTurn.x*blend);
+    if(Math.abs(remainingTurn.y)>1e-6){
+      handOrbit.setFromVector3(cameraOffset.subVectors(camera.position,controls.target));
+      handOrbit.phi=T.MathUtils.clamp(handOrbit.phi-remainingTurn.y*blend,controls.minPolarAngle,controls.maxPolarAngle);
+      camera.position.copy(cameraOffset.setFromSpherical(handOrbit)).add(controls.target);
+    }
+    remainingTurn.multiplyScalar(1-blend);
     controls.update();backdrop.uniforms.time.value=elapsed;flakes.material.uniforms.time.value=elapsed;flakes.material.uniforms.pixels.value=dpr*treeScale;tree.update(elapsed,dt,music.sample(),pressed||handOpen,floating,dpr,camera.aspect,forming);album.update(elapsed,dt);
     const heading=(360-controls.getAzimuthalAngle()*180/Math.PI)%360;
     if(Math.abs(heading-lastHeading)>.02){onHeading(heading);lastHeading=heading;}
@@ -122,23 +133,19 @@ export function createStage(canvas,music,onHeading,onGift){
     controls.enableDamping=true;
     tree.resetRotation();
   }
-  const handOrbit=new T.Spherical(),cameraOffset=new T.Vector3();
   return {album,beginEntrance,finishEntrance,resetView,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
-    tree.steer(f.visible,f.turnRadians);
-    if(f.steering && f.tiltRadians){
-      handOrbit.setFromVector3(cameraOffset.subVectors(camera.position,controls.target));
-      handOrbit.phi=T.MathUtils.clamp(handOrbit.phi-f.tiltRadians,controls.minPolarAngle,controls.maxPolarAngle);
-      camera.position.copy(cameraOffset.setFromSpherical(handOrbit)).add(controls.target);
-      controls.update();
-    }
+    if(f.visible && f.steering && !entrance){
+      remainingTurn.x+=f.turnRadians;
+      remainingTurn.y+=f.tiltRadians;
+    }else remainingTurn.set(0,0);
     handOpen=f.visible&&f.palm;
     if(!f.visible){if(handHeld)album.release();handHeld=false;if(handVisible)album.clearAim();handVisible=false;return;}
     handVisible=true;
     if(f.dropGift) onGift?.();
     album.aim(f.x*2-1,1-f.y*2,'hand');
-    if(f.pinched&&!handHeld)album.grab();
-    if(!f.pinched&&handHeld)album.release();
-    handHeld=f.pinched;
+    if(f.pinched && !handHeld)handHeld=album.grab();
+    if(!f.pinched && handHeld){album.release();handHeld=false;}
+    return handHeld;
   },dispose(){cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();backdrop.dispose();env.dispose();
     scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});bloom.dispose();vignette.dispose();composer.passes.at(-1).dispose();composer.dispose();renderer.dispose();}};
 }

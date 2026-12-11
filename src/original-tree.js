@@ -44,9 +44,11 @@ const Tn = Math.PI * 2, dn = -5.5, ps = 13.1, Vx = 5.15, Re = (i) => new Wt(i), 
 function fr(i) {
   return Vx * Math.pow(Math.max(0, 1 - i), 0.82) * (0.85 + 0.15 * Math.min(1, i * 10));
 }
+const burstCenterY = 1.5;
+const burstHeight = 0.90;
 function Kc(i) {
   const t = i() * Tn, e = i() * 2 - 1, n = Math.pow(i(), 0.36), s = Math.sqrt(1 - e * e) * n;
-  return new D(Math.cos(t) * s * 22, 1.5 + e * n * 12.9, Math.sin(t) * s * 13);
+  return new D(Math.cos(t) * s * 22, burstCenterY + e * n * 12.9, Math.sin(t) * s * 13);
 }
 function Kl(i, t) {
   i.onBeforeCompile = (e) => {
@@ -115,6 +117,7 @@ const Hx = `
     float s=seed*6.283185;
     vec3 target=position+drift;
     target.xz*=burstWidth;
+    if(forming==0.) target.y=mix(target.y, ${burstCenterY}+(target.y-${burstCenterY})*${burstHeight}, spread);
     float expansion=mix(floating*.76,1.,spread);
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);
@@ -241,7 +244,7 @@ function Kn(i, t, e, n, s, r, a, o, l = 0, c = 0, h = 0) {
 }
 function Jl(i, t, e) {
   const n = Kc(t);
-  n.y = Math.max(dn + 0.3, n.y);
+  n.y = Math.max(dn + 0.3, burstCenterY + (n.y - burstCenterY) * burstHeight);
   const s = new D(t() - 0.5, t() - 0.5, t() - 0.5).normalize();
   return { home: i, target: n, axis: s, spin: (0.55 + t() * 1.9) * (t() < 0.5 ? -1 : 1), lift: e };
 }

@@ -1,4 +1,3 @@
-// All distances used for pose classification are measured in the same 3D space.
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
@@ -50,11 +49,12 @@ export function createGestureFilter() {
   };
   reset();
   return function interpret(image, world, now, aspect = 1) {
+    const lossTimeout = pinch.active ? 175 : 60;
     if (!image?.length) {
       missing = true;
       palmAnchor = null;
       victory.interrupt();
-      if (now - lastSeen >= 60) reset();
+      if (now - lastSeen >= lossTimeout) reset();
       else { pinch.interrupt(); open.interrupt(); closed.interrupt(); }
       return {
         visible: Boolean(point), x: point?.x ?? 0.5, y: point?.y ?? 0.5,
@@ -62,18 +62,26 @@ export function createGestureFilter() {
         steering:false, turnRadians:0, tiltRadians:0,
       };
     }
-    if (missing && now - lastSeen >= 60) reset();
+    if (missing && now - lastSeen >= lossTimeout) reset();
     missing = false;
     const hand = world?.length ? world : image.map(p => ({ ...p, y: p.y / aspect }));
-    const width = Math.max(0.00001, distance(hand[5], hand[17]));
-    const ratio = distance(hand[4], hand[8]) / width;
+    const width = Math.max(0.00001, distance(hand[5], hand[17]), .78 * distance(hand[0], hand[9]));
+    const spatialGap = distance(hand[4], hand[8]) / width;
+    const screenDistance = (a, b) => Math.hypot(image[a].x-image[b].x, (image[a].y-image[b].y)/aspect);
+    const screenPalm = Math.max(.00001, screenDistance(5,17), .78*screenDistance(0,9));
+    const screenGap = screenDistance(4,8)/screenPalm;
+    // When fingertips occlude each other, estimated depth can jump despite clear contact in the image.
+    // A large 3D gap still rules out fingers crossing at different depths.
+    const ratio = spatialGap < .82 ? Math.min(spatialGap, screenGap) : spatialGap;
     const extension = [5, 9, 13, 17].map(base => fingerExtension(hand, base));
     const straight = extension.filter(level => level === 2).length;
     const folded = [8, 12, 16, 20].filter(tip =>
       distance(hand[tip], hand[0]) < distance(hand[tip - 2], hand[0]) * 1.04).length;
     const curled = folded >= 3 && straight === 0;
-    const fist = closed.update(curled, now);
-    const pinched = pinch.update(!curled && (pinch.active ? ratio < 0.60 : ratio <= 0.35), now);
+    const indexTucked = distance(hand[8],hand[0]) < .90 * distance(hand[5],hand[0]);
+    const fistPose = curled && (indexTucked || ratio >= .60);
+    const pinched = pinch.update(!fistPose && (pinch.active ? ratio < 0.60 : ratio <= 0.35), now);
+    const fist = closed.update(fistPose && !pinched, now);
     const palm = open.update(straight >= 3 && extension.every(Boolean) && ratio > 0.60, now);
     const apart = distance(hand[8], hand[12]);
     const vPose = extension[0] === 2 && extension[1] === 2 &&
@@ -84,7 +92,7 @@ export function createGestureFilter() {
     const closingPinch=pinched || ratio<=.35;
     const x=clamp(1-(pinched?(image[4].x+image[8].x)/2:image[8].x),0,1);
     const y=clamp(pinched?(image[4].y+image[8].y)/2:image[8].y,0,1);
-    const steering=!closingPinch && !curled && !fist && !vPose && !isVictory;
+    const steering=!closingPinch && !fistPose && !fist && !vPose && !isVictory;
     let turnRadians=0, tiltRadians=0;
     if(steering){
       // Wrist and four knuckles track translation without reacting to fingertip motion.
@@ -109,7 +117,7 @@ export function createGestureFilter() {
       point = { x, y };
     }
     lastSeen = now;
-    return { visible: true, ...point, pinched: !fist && pinched, palm: !pinched && palm, fist,
+    return { visible: true, ...point, pinched, palm: !pinched && palm, fist: !pinched && fist,
       victory:isVictory && vPose, dropGift:isVictory && !wasVictory, steering, turnRadians, tiltRadians };
   };
 }

@@ -48,7 +48,23 @@ interrupted(null, null, 30);
 assert.equal(sample(interrupted, .2, 65).pinched, false);
 assert.equal(sample(interrupted, .2, 125).pinched, true);
 interrupted(null, null, 135);
-assert.equal(sample(interrupted, .2, 225).pinched, false);
+assert.equal(sample(interrupted, .2, 225).pinched, true);
+assert.equal(interrupted(null,null,410).pinched,false);
+
+const bentPinch=hand(.2,true);
+bentPinch[8].y=bentPinch[4].y=.52;
+const uncertainDepth=bentPinch.map(p=>({...p}));
+uncertainDepth[4].z=.092;
+const bentFilter=createGestureFilter();
+for(const t of [0,30,65,140]){
+  const state=bentFilter(bentPinch,uncertainDepth,t,4/3);
+  assert.equal(state.pinched,t>=60);
+  assert.equal(state.fist,false);
+}
+const separated=bentPinch.map(p=>({...p}));
+separated[4].z=.20;
+assert.equal(bentFilter(bentPinch,separated,180,4/3).pinched,true);
+assert.equal(bentFilter(bentPinch,separated,240,4/3).pinched,false);
 
 const move = createGestureFilter();
 const landmarks = hand(.9);

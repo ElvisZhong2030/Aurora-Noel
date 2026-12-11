@@ -50,8 +50,9 @@ export default function App(){
     if(cam!=='off'){stopCamera();return;}
     const ctrl=new AbortController();camSession.current=ctrl;setCam('loading');setStatus('正在连接摄像头');
     try{await startHands(video.current,{signal:ctrl.signal,onStatus:s=>{if(!ctrl.signal.aborted)setStatus(s);},onError:e=>{if(!ctrl.signal.aborted){stopCamera();msg(e.message);}},onFrame:f=>{
-      if(ctrl.signal.aborted)return;stage.current?.hand(f);const p=cursor.current;p.style.opacity=f.visible?1:0;
+      if(ctrl.signal.aborted)return;const selected=stage.current?.hand(f);const p=cursor.current;p.style.opacity=f.visible?1:0;
       if(f.visible){p.style.left=f.x*100+'%';p.style.top=f.y*100+'%';p.classList.toggle('pinch',f.pinched);}
+      return selected;
     }});
       if(!ctrl.signal.aborted)setCam('on');
     }catch(e){if(!ctrl.signal.aborted){stopCamera();msg(e.message);}}
