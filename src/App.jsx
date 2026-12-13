@@ -13,7 +13,7 @@ const scenes=[['tree','tree','圣诞树'],['float','spark','星光漂浮']];
 const panelPages=[['guide','操作指南'],['scene','布置'],['album','相册'],['music','音乐'],['settings','设置']];
 const guideGroups=[
   ['鼠标与触屏','mouse',[['旋转视角','拖动画面'],['拉近或拉远','滚轮或双指缩放'],['绽放星光','按住画面，松开聚拢'],['查看照片','悬停或轻点相框'],['落下礼物','单击鼠标右键']]],
-  ['摄像头手势','hand',[['旋转圣诞树','整只手左右或上下移动'],['选择照片','拇指与食指捏合选最近的相框，松开归位'],['绽放星光','张开手掌'],['落下礼物','比出 ✌ 剪刀手']]]
+  ['摄像头手势','hand',[['旋转圣诞树','整只手左右或上下移动'],['选择照片','拇指与食指捏合选最近的相框，松开归位'],['绽放星光','张开手掌，握拳收回'],['落下礼物','竖起拇指点赞，或比出剪刀手']]]
 ];
 const emptyHand={visible:false,pinched:false,palm:false,fist:false};
 function Button({icon,label,onClick,className='',...rest}){return <button className={'icon-btn '+className} title={label} aria-label={label} onClick={onClick} {...rest}><Icon name={icon}/></button>;}
@@ -96,7 +96,7 @@ export default function App(){
       {cam!=='on'&&<button className="cam-start" onClick={camera} disabled={!ready}><Icon name="hand" size={24}/>{cam==='loading'?'取消连接':'启用摄像头'}</button>}
       {cam==='on'&&<button className="cam-stop" onClick={stopCamera}>关闭</button>}</div>
       <div className="cam-status"><i/>{status}</div>
-      {!fold&&<div className="cam-gesture-tip">比个 ✌ 剪刀手，落下礼物</div>}
+      {!fold&&<div className="cam-gesture-tip">👍 点赞或 ✌ 剪刀手落礼物</div>}
     </section>
     <footer><div className="status"><i/>{ready?'场景实时渲染':fatal?'场景未启动':'正在点亮星光'}</div><div className="hints"><span><Icon name="orbit"/>拖动旋转</span><span><Icon name="zoom"/>滚轮 / 双指缩放</span><span><Icon name="spark"/>右键落礼 · 左键按住绽放</span></div><div className="signature">AURORA NOËL</div></footer>
     <div ref={cursor} className="hand-cursor"/>{notice&&<div role="status" className="toast">{notice}</div>}

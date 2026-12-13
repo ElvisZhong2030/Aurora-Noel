@@ -194,7 +194,8 @@ export async function startHands(video, { onFrame, onStatus = () => {}, onError 
         const selected=onFrame(state);
         status(!state.visible ? '等待手掌进入画面' : state.fist ? '握拳 · 星光回位' :
           state.pinched ? (selected ? '捏合 · 已选中照片' : '捏合 · 等待相框') : state.palm ? '张掌 · 星光绽放' :
-          state.victory ? '剪刀手 · 礼盒已落下' : state.steering ? '移动手掌 · 旋转圣诞树' : '跟踪手掌');
+          state.thumbsUp ? '点赞 · 礼盒已落下' : state.victory ? '剪刀手 · 礼盒已落下' :
+          state.steering ? '移动手掌 · 旋转圣诞树' : '跟踪手掌');
       } catch (error) { fail(error); } finally { busy = false; }
     }
     raf = requestAnimationFrame(loop);

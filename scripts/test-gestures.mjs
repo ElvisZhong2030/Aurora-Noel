@@ -102,6 +102,34 @@ for (const other of [hand(.2),hand(1),hand(1,true)]) {
 }
 console.log('Passed V-sign confirmation, one gift per pose, dropout, jitter and rearming.');
 
+const like = hand(1, true);
+like[2] = toPoint(.35, .57);
+like[3] = toPoint(.34, .48);
+like[4] = toPoint(.33, .38);
+for (const mirrored of [false, true]) {
+  const detect = createGestureFilter();
+  const send = (points, time) => detect(points?.map(p => ({
+    ...p, x:mirrored ? 1-p.x : p.x,
+  })), points, time, 4/3);
+  for (const t of [0, 60, 120, 220]) {
+    const state = send(like,t);
+    assert.equal(state.dropGift, t===120);
+    assert.equal(state.thumbsUp, t>=120);
+    assert.ok(!state.steering && !state.fist && !state.pinched && !state.palm);
+  }
+  send(null,350);
+  for (const t of [410,480,550]) assert.equal(send(like,t).dropGift,false);
+  for (const t of [610,680,750]) assert.equal(send(hand(1,true),t).dropGift,false);
+  for (const t of [820,880,940]) assert.equal(send(like,t).dropGift,t===940);
+}
+console.log('Passed left and right thumbs-up, held pose, tracking loss, fist and repeat.');
+
+const spread = createGestureFilter(), opened = hand(1);
+spread(opened,opened,0);
+assert.equal(spread(opened,opened,65).palm,true);
+assert.equal(spread(null,null,155).palm,true);
+assert.equal(spread(null,null,205).palm,false);
+
 const steering = createGestureFilter();
 const indexOnly = hand(1);
 for (const tip of [12,16,20]) indexOnly[tip].y = .59;

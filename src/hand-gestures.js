@@ -35,9 +35,8 @@ function fingerExtension(hand, base) {
 
 export function createGestureFilter() {
   let pinch, open, closed, point, lastSeen, missing, palmAnchor;
-  // Only a visibly released pose rearms a present. A camera dropout while
-  // the V sign is held must not behave like a second gesture.
-  const victory = hold(140, 120, 3);
+  // A held gift gesture must survive camera dropouts without firing again.
+  const gift = hold(120, 120, 3);
   const reset = () => {
     pinch = hold(60, 60);
     open = hold(60, 60);
@@ -49,11 +48,11 @@ export function createGestureFilter() {
   };
   reset();
   return function interpret(image, world, now, aspect = 1) {
-    const lossTimeout = pinch.active ? 175 : 60;
+    const lossTimeout = pinch.active ? 175 : open.active ? 140 : 60;
     if (!image?.length) {
       missing = true;
       palmAnchor = null;
-      victory.interrupt();
+      gift.interrupt();
       if (now - lastSeen >= lossTimeout) reset();
       else { pinch.interrupt(); open.interrupt(); closed.interrupt(); }
       return {
@@ -79,7 +78,15 @@ export function createGestureFilter() {
       distance(hand[tip], hand[0]) < distance(hand[tip - 2], hand[0]) * 1.04).length;
     const curled = folded >= 3 && straight === 0;
     const indexTucked = distance(hand[8],hand[0]) < .90 * distance(hand[5],hand[0]);
-    const fistPose = curled && (indexTucked || ratio >= .60);
+    // For a thumbs-up the thumb must clear the folded fingers and point upward
+    // in the camera image, even when the palm is turned sideways.
+    const thumbRise = (image[2].y - image[4].y) / aspect;
+    const knuckleTop = Math.min(image[5].y, image[6].y, image[9].y, image[10].y);
+    const thumbsUp = curled && ratio > .60 &&
+      thumbRise > Math.max(.40 * screenPalm, Math.abs(image[4].x-image[2].x)) &&
+      image[4].y < knuckleTop - .18 * screenPalm * aspect &&
+      image[4].y < image[3].y && image[3].y < image[2].y;
+    const fistPose = curled && !thumbsUp && (indexTucked || ratio >= .60);
     const pinched = pinch.update(!fistPose && (pinch.active ? ratio < 0.60 : ratio <= 0.35), now);
     const fist = closed.update(fistPose && !pinched, now);
     const palm = open.update(straight >= 3 && extension.every(Boolean) && ratio > 0.60, now);
@@ -87,12 +94,13 @@ export function createGestureFilter() {
     const vPose = extension[0] === 2 && extension[1] === 2 &&
       extension[2] === 0 && extension[3] === 0 && ratio > .50 &&
       apart > Math.max(.32 * width, 1.20 * distance(hand[6], hand[10]));
-    const wasVictory = victory.active;
-    const isVictory = victory.update(vPose, now);
+    const giftPose = vPose || thumbsUp;
+    const wasActive = gift.active;
+    const giftActive = gift.update(giftPose && !pinched, now);
     const closingPinch=pinched || ratio<=.35;
     const x=clamp(1-(pinched?(image[4].x+image[8].x)/2:image[8].x),0,1);
     const y=clamp(pinched?(image[4].y+image[8].y)/2:image[8].y,0,1);
-    const steering=!closingPinch && !fistPose && !fist && !vPose && !isVictory;
+    const steering=!closingPinch && !fistPose && !fist && !giftPose && !giftActive;
     let turnRadians=0, tiltRadians=0;
     if(steering){
       // Wrist and four knuckles track translation without reacting to fingertip motion.
@@ -118,6 +126,7 @@ export function createGestureFilter() {
     }
     lastSeen = now;
     return { visible: true, ...point, pinched, palm: !pinched && palm, fist: !pinched && fist,
-      victory:isVictory && vPose, dropGift:isVictory && !wasVictory, steering, turnRadians, tiltRadians };
+      victory:giftActive && vPose, thumbsUp:giftActive && thumbsUp,
+      dropGift:giftActive && !wasActive, steering, turnRadians, tiltRadians };
   };
 }
