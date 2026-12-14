@@ -1,5 +1,5 @@
 // A critically damped response preserves velocity between camera samples.
-const response = 25;
+const response = 35;
 
 export function createTurnAxis() {
   let remaining = 0;

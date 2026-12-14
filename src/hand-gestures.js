@@ -114,7 +114,7 @@ export function createGestureFilter() {
       if(!palmAnchor || now-lastSeen>250) palmAnchor={x:px,y:py};
       // Remove the dead zone from each displacement instead of sending it
       // back as a jump when the hand starts moving slowly.
-      const deadZone=.0035;
+      const deadZone=.003;
       const nextX=clamp(palmAnchor.x,px-deadZone,px+deadZone);
       const nextY=clamp(palmAnchor.y,py-deadZone,py+deadZone);
       turnRadians=(nextX-palmAnchor.x)*2*Math.PI;

@@ -159,9 +159,9 @@ function sweep(offset, time, pose=indexOnly) {
 }
 assert.equal(sweep(0,0).steering,true);
 assert.equal(sweep(.001,16).turnRadians,0);
-assert.ok(Math.abs(sweep(.25,32).turnRadians+(.25-.0035)*2*Math.PI)<1e-8);
+assert.ok(Math.abs(sweep(.25,32).turnRadians+(.25-.003)*2*Math.PI)<1e-8);
 assert.equal(sweep(.25,48).turnRadians,0);
-assert.ok(Math.abs(sweep(.125,64).turnRadians-(.125-.007)*2*Math.PI)<1e-8);
+assert.ok(Math.abs(sweep(.125,64).turnRadians-(.125-.006)*2*Math.PI)<1e-8);
 steering(null,null,75);
 assert.equal(sweep(-.1,90).turnRadians,0);
 assert.equal(sweep(.2,500).turnRadians,0);
@@ -179,16 +179,17 @@ const fingertipOnly=stable.map(p=>({...p}));
 fingertipOnly[8].x+=.15;
 assert.equal(trackPalm(fingertipOnly,stable,17).turnRadians,0);
 const raised=stable.map(p=>({...p,y:p.y-.12}));
-assert.ok(Math.abs(trackPalm(raised,stable,34).tiltRadians+(.12-.0035)*Math.PI)<1e-8);
+assert.ok(Math.abs(trackPalm(raised,stable,34).tiltRadians+(.12-.003)*Math.PI)<1e-8);
 console.log('Passed whole-hand horizontal and vertical movement, fingertip isolation and pose changes.');
 
 const steadyTurn=createTurnAxis();
 steadyTurn.add(1);
 const steps=Array.from({length:60},()=>steadyTurn.advance(1/60));
-assert.ok(steps[0]<steps[1] && steps[1]<steps[2], 'a camera sample must ease into the turn');
+assert.ok(steps[0]>.1 && steps[0]<steps[1], 'the first frame should respond while easing into the turn');
 assert.ok(steps.every(step=>step>=0), 'a turn must not overshoot a fixed target');
 assert.ok(Math.abs(steps.reduce((sum,step)=>sum+step,0)-1)<1e-8);
-assert.ok(steps[11]<steps[6], 'turn speed must taper after the hand stops');
+assert.ok(steps.slice(0,9).reduce((sum,step)=>sum+step,0)>.96, 'most of the turn should settle within 150 ms');
+assert.ok(steps[8]<steps[6], 'turn speed must taper after the hand stops');
 const slowRender=createTurnAxis(), fastRender=createTurnAxis();
 slowRender.add(-.7);
 fastRender.add(-.7);
