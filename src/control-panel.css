@@ -16,7 +16,7 @@
 .guide-group dd{color:#b7c6c2;text-align:right;margin:0}
 .music-heading{margin:14px 0 8px;color:#ddc69c;font-size:13px;font-weight:550}
 .music-tracks{display:grid;gap:4px;margin:0;padding:0;list-style:none}
-.music-tracks button{width:100%;min-height:43px;gap:8px;padding:5px 7px;text-align:left;border:1px solid transparent;border-radius:7px}
+.music-tracks button{display:flex;align-items:center;width:100%;min-height:43px;gap:8px;padding:5px 7px;text-align:left;border:1px solid transparent;border-radius:7px}
 .music-tracks button[aria-current]{border-color:#bba46d60;background:#c7ac7419}
 .music-tracks button:hover{background:#ffffff12}
 .music-track-icon{display:grid;flex:none;place-items:center;width:25px;height:25px;border:1px solid #bba46d60;border-radius:50%;color:#ffe0a8}
