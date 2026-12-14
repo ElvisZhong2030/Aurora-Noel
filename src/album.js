@@ -5,7 +5,7 @@ const DATABASE = 'aurora-christmas-album';
 const STORE = 'photos';
 // Initial azimuth, elevation and display scale of each winter print.
 const printSlots = Array.from({length:8},(_,i)=>[
-  i*2.399963+.53, (2.25+(i*7%9)*.6)*15/13.1, .47
+  i*2.399963+.53, (2.25+(i*7%9)*.6)*15/13.1 + (i===0 ? .32 : 0), .47
 ]);
 
 function openAlbum() {
@@ -213,7 +213,7 @@ async function makePhoto(row, materials, renderer) {
     return {
       id: row.id, name: row.name, url, group, home, width, height, placed: false,
       pivot, flipTime: 1, print: row.postcard ? row.order : null,
-      homeRotation: new THREE.Quaternion(),
+      homeRotation: new THREE.Quaternion(), focusOffset: new THREE.Vector3(),
       dispose() {
         group.removeFromParent();
         for (const mesh of [picture, satin, rim, back]) mesh.geometry.dispose();
@@ -228,10 +228,10 @@ async function makePhoto(row, materials, renderer) {
 
 export function createAlbum(scene, renderer, camera) {
   let photos = [], materials, db, loaded = false, disposed = false;
-  let hovered = null, aimed = null, held = null, pinned = null, lastActive = null, input = 'mouse';
+  let hovered = null, aimed = null, held = null, handHeld = null, pinned = null, lastActive = null;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   let queue = Promise.resolve();
-  const cursor = new THREE.Vector2(), ray = new THREE.Raycaster();
+  const cursor = new THREE.Vector2(), handCursor = new THREE.Vector2(), ray = new THREE.Raycaster();
   const forward = new THREE.Vector3(), target = new THREE.Vector3(), screenOffset = new THREE.Vector3();
   const plane = new THREE.Plane(), hit = new THREE.Vector3(), local = new THREE.Vector3();
   const inverseRotation = new THREE.Quaternion(), tilt = new THREE.Quaternion();
@@ -269,7 +269,7 @@ export function createAlbum(scene, renderer, camera) {
   }
   function aim(x, y, source = 'mouse') {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-    cursor.set(x, y); input = source;
+    cursor.set(x, y);
     ray.setFromCamera(cursor, camera);
     let distance = Infinity, nearest = null;
     function consider(photo, center, scale, rotation) {
@@ -323,6 +323,7 @@ export function createAlbum(scene, renderer, camera) {
         if (aimed === photo) aimed = null;
         if (hovered === photo) hovered = null;
         if (held === photo) held = null;
+        if (handHeld === photo) handHeld = null;
         if (pinned === photo) pinned = null;
         if (lastActive === photo) lastActive = null;
         photos = photos.filter(p => p !== photo);
@@ -334,27 +335,35 @@ export function createAlbum(scene, renderer, camera) {
     tap() { pinned = aimed === pinned ? null : aimed; },
     grab() {
       if (!held) held = aimed;
-      if (!held && input === 'hand') {
+      return Boolean(held);
+    },
+    grabNearest(x, y) {
+      handCursor.set(x, y);
+      if (!handHeld) {
+        hovered = aimed = null;
         let best = Infinity;
         for (const photo of photos) {
           if (!photo.placed) continue;
-          const screen = local.copy(photo.group.position).project(camera);
+          // Rank the visible orbit slots. A photo still flying back from a
+          // previous selection should not win just because it is near the lens.
+          const screen = local.copy(photo.home).project(camera);
           if (Math.abs(screen.x)>1 || Math.abs(screen.y)>1 || Math.abs(screen.z)>1) continue;
-          const distance = ((screen.x-cursor.x)*camera.aspect)**2 + (screen.y-cursor.y)**2;
-          if (distance<best) { best=distance; held=photo; }
+          const distance = photo.home.distanceToSquared(camera.position);
+          if (distance < best) { best = distance; handHeld = photo; }
         }
       }
-      return Boolean(held);
+      return Boolean(handHeld);
     },
     release() { held = null; },
+    releaseHand() { handHeld = null; },
     clearAim() { hovered = aimed = null; },
-    update(time, dt) {
+    update(time, dt, orbitAngle = time * .12) {
       const count = photos.length;
       if (!count) return;
       const tiers = Math.ceil(count / 12), perTier = Math.ceil(count / tiers);
       const tierScale = Math.min(1, 3.8 / tiers);
       const blend = 1 - Math.exp(-5.6 * dt), turnBlend = 1 - Math.exp(-9 * dt);
-      const active = held ?? pinned ?? hovered;
+      const active = handHeld ?? held ?? pinned ?? hovered;
       if (active && active !== lastActive && !reducedMotion.matches) active.flipTime = 0;
       lastActive = active;
       const azimuth = Math.atan2(camera.position.x, camera.position.z);
@@ -364,7 +373,7 @@ export function createAlbum(scene, renderer, camera) {
         const tierCount = Math.min(perTier, count - tier * perTier);
         const print = photo.print === null ? null : printSlots[photo.print];
         const orbit = (i % perTier + 0.5 * tier) * 2 * Math.PI / tierCount + 0.38;
-        const angle = (print?.[0] ?? orbit) + time * 0.12;
+        const angle = (print?.[0] ?? orbit) + orbitAngle;
         const y = print?.[1] ?? (tiers === 1 ? 5.3 + Math.sin(angle * 2) * 0.65 : 3.1 + 8.4 * tier / Math.max(2, tiers - 1));
         const homeScale = tierScale * (print?.[2] ?? 1);
         photo.home.set(Math.sin(angle) * 8, y + .16*Math.sin(time*.92+i*1.3), Math.cos(angle) * 8);
@@ -387,13 +396,14 @@ export function createAlbum(scene, renderer, camera) {
             scale * (photo.width + 0.3) / (1.32 * tanHalfFov * camera.aspect));
           target.copy(camera.position).addScaledVector(forward, distance);
           target.add(screenOffset.set(.1, -.14, 0).applyQuaternion(camera.quaternion));
-          if (held && input === 'hand') {
-            screenOffset.set(cursor.x * 0.24 * distance * tanHalfFov * camera.aspect,
-              cursor.y * 0.24 * distance * tanHalfFov, 0).applyQuaternion(camera.quaternion);
+          if (photo === handHeld) {
+            screenOffset.set(handCursor.x * 0.24 * distance * tanHalfFov * camera.aspect,
+              handCursor.y * 0.24 * distance * tanHalfFov, 0).applyQuaternion(camera.quaternion);
             target.add(screenOffset);
           }
         }
-        group.position.lerp(target, blend);
+        photo.focusOffset.lerp(target.sub(photo.home), blend);
+        group.position.copy(photo.home).add(photo.focusOffset);
         group.scale.setScalar(THREE.MathUtils.lerp(group.scale.x, scale, blend));
         group.quaternion.slerp(photo === active ? camera.quaternion : photo.homeRotation, turnBlend);
         if (photo.flipTime < 1) {
