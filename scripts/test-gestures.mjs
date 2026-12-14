@@ -130,6 +130,25 @@ assert.equal(spread(opened,opened,65).palm,true);
 assert.equal(spread(null,null,155).palm,true);
 assert.equal(spread(null,null,205).palm,false);
 
+const burstAndPhoto = createGestureFilter();
+const poseAt = (points, time) => burstAndPhoto(points, points, time);
+assert.equal(poseAt(bentPinch,0).spreading,false);
+assert.equal(poseAt(bentPinch,70).spreading,false);
+poseAt(opened,100);
+poseAt(opened,170);
+assert.equal(poseAt(opened,240).spreading,true);
+assert.equal(poseAt(bentPinch,300).spreading,true);
+const selected = poseAt(bentPinch,370);
+assert.equal(selected.pinched,true);
+assert.equal(selected.spreading,true);
+poseAt(opened,400);
+const released = poseAt(opened,470);
+assert.equal(released.pinched,false);
+assert.equal(released.spreading,true);
+for (const time of [500,565,630]) poseAt(hand(1,true),time);
+assert.equal(poseAt(hand(1,true),660).spreading,false);
+console.log('Passed open palm, pinch to select during burst, release and fist to gather.');
+
 const steering = createGestureFilter();
 const indexOnly = hand(1);
 for (const tip of [12,16,20]) indexOnly[tip].y = .59;

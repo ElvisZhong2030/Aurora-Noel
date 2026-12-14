@@ -34,7 +34,7 @@ function fingerExtension(hand, base) {
 }
 
 export function createGestureFilter() {
-  let pinch, open, closed, point, lastSeen, missing, palmAnchor;
+  let pinch, open, closed, point, lastSeen, missing, palmAnchor, spreading;
   // A held gift gesture must survive camera dropouts without firing again.
   const gift = hold(120, 120, 3);
   const reset = () => {
@@ -43,12 +43,13 @@ export function createGestureFilter() {
     closed = hold(120, 60, 3);
     point = null;
     palmAnchor = null;
+    spreading = false;
     lastSeen = -Infinity;
     missing = false;
   };
   reset();
   return function interpret(image, world, now, aspect = 1) {
-    const lossTimeout = pinch.active ? 175 : open.active ? 140 : 60;
+    const lossTimeout = pinch.active ? 175 : spreading ? 140 : 60;
     if (!image?.length) {
       missing = true;
       palmAnchor = null;
@@ -57,7 +58,7 @@ export function createGestureFilter() {
       else { pinch.interrupt(); open.interrupt(); closed.interrupt(); }
       return {
         visible: Boolean(point), x: point?.x ?? 0.5, y: point?.y ?? 0.5,
-        pinched: pinch.active, palm: open.active, fist: closed.active, victory:false, dropGift:false,
+        pinched: pinch.active, palm: open.active, spreading, fist: closed.active, victory:false, dropGift:false,
         steering:false, turnRadians:0, tiltRadians:0,
       };
     }
@@ -90,6 +91,9 @@ export function createGestureFilter() {
     const pinched = pinch.update(!fistPose && (pinch.active ? ratio < 0.60 : ratio <= 0.35), now);
     const fist = closed.update(fistPose && !pinched, now);
     const palm = open.update(straight >= 3 && extension.every(Boolean) && ratio > 0.60, now);
+    // Open palm starts the burst. Pinching and releasing a photo are independent.
+    if (fist) spreading = false;
+    else if (palm && !pinched) spreading = true;
     const apart = distance(hand[8], hand[12]);
     const vPose = extension[0] === 2 && extension[1] === 2 &&
       extension[2] === 0 && extension[3] === 0 && ratio > .50 &&
@@ -125,7 +129,7 @@ export function createGestureFilter() {
       point = { x, y };
     }
     lastSeen = now;
-    return { visible: true, ...point, pinched, palm: !pinched && palm, fist: !pinched && fist,
+    return { visible: true, ...point, pinched, palm: !pinched && palm, spreading, fist: !pinched && fist,
       victory:giftActive && vPose, thumbsUp:giftActive && thumbsUp,
       dropGift:giftActive && !wasActive, steering, turnRadians, tiltRadians };
   };
