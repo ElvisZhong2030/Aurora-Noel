@@ -38,7 +38,7 @@ export function makeTree(scene, lite) {
       if (!hold && spread<.0007) spread=0;
       floating=MathUtils.damp(floating,Number(floatMode),2.8,dt);
       amplitude=MathUtils.damp(amplitude,beat,6,dt);
-      const burstWidth=MathUtils.clamp(aspect*.81,.43,1)*(1+.12*(forming>0?0:spread));
+      const burstWidth=MathUtils.clamp(aspect*.81,.43,1)*(1+.07*(forming>0?0:spread));
       tree.frame({time,dt,spread:Math.max(spread,forming),forming,burstWidth,particleWidth:burstWidth*(1-.14*spread),
         floating,audio:amplitude,pixels:pixels*treeScale,spin:true,autoTurn:!handSteering});
       floor.ringMaterial.opacity=.18+.045*Math.sin(time*.8);
