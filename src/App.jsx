@@ -6,6 +6,7 @@ import {defaults} from './tree.js';
 import {Icon} from './Icons.jsx';
 import {Cover} from './Cover.jsx';
 import {Prelude} from './Prelude.jsx';
+import {GuideBooklet} from './GuideBooklet.jsx';
 import {ChristmasCountdown} from './ChristmasCountdown.jsx';
 import {WishGifts} from './WishGifts.jsx';
 const bearings = ['N','NE','E','SE','S','SW','W','NW'];
@@ -20,6 +21,7 @@ function Button({icon,label,onClick,className='',...rest}){return <button classN
 function Range({label,value,min,max,step=1,onChange}){return <label className="range"><span>{label}<output>{value.toLocaleString('en-US')}</output></span><input type="range" min={min} max={max} step={step} value={value} style={{'--pct':(value-min)/(max-min)*100+'%'}} onChange={e=>onChange(+e.target.value)}/></label>;}
 export default function App(){
   const [opening,setOpening]=useState(true);
+  const [booklet,setBooklet]=useState(null);
   const wishGifts = useRef(null);
   const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),compass=useRef(),upload=useRef(),camSession=useRef(),timer=useRef();
   const [mode,setMode]=useState('tree'),[cfg,setCfg]=useState(defaults),[panel,setPanel]=useState(''),[rows,setRows]=useState([]),[notice,setNotice]=useState(''),[fatal,setFatal]=useState(''),[busy,setBusy]=useState(false);
@@ -35,7 +37,7 @@ export default function App(){
   },[]);
   useEffect(()=>{stage.current?.config(cfg);},[cfg,ready]);
   useEffect(()=>{stage.current?.setMode(mode);},[mode,ready]);
-  useEffect(()=>{const close=e=>{if(e.key==='Escape')setPanel('');};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[]);
+  useEffect(()=>{const close=e=>{if(e.key==='Escape'&&!booklet)setPanel('');};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[booklet]);
   function set(key,value){setCfg(c=>({...c,[key]:value}));}
   function togglePanel(p){setPanel(prev=>prev===p?'':p);}
   function resetScene(){
@@ -44,7 +46,8 @@ export default function App(){
     stage.current.resetView();
     msg('已恢复默认布置和视角');
   }
-  function skipOpening(){stage.current?.finishEntrance();setOpening(false);}
+  function finishOpening(){setOpening(false);setBooklet('intro');}
+  function skipOpening(){stage.current?.finishEntrance();finishOpening();}
   function stopCamera(){camSession.current?.abort();camSession.current=null;stage.current?.hand(emptyHand);setCam('off');setStatus('摄像头未启用');}
   async function camera(){
     if(cam!=='off'){stopCamera();return;}
@@ -81,6 +84,7 @@ export default function App(){
       <nav className="panel-pages" aria-label="面板栏目">{panelPages.map(([key,label])=><button key={key} aria-current={panel===key?'page':undefined} onClick={()=>setPanel(key)}>{label}</button>)}</nav>
       <div key={panel} className="panel-content">
       {panel==='guide'&&guideGroups.map(([title,icon,actions])=><section key={title} className="guide-group"><h3><Icon name={icon} size={15}/>{title}</h3><dl>{actions.map(([action,input])=><div key={action}><dt>{action}</dt><dd>{input}</dd></div>)}</dl></section>)}
+      {panel==='guide'&&<button className="text-btn" onClick={()=>setBooklet('panel')}>打开使用手册</button>}
       {panel==='scene'&&<><Range label="星光粒子" value={cfg.count} min={1000} max={10000} step={100} onChange={v=>set('count',v)}/><div className="palette">{[['gold','主色'],['accent','点缀色']].map(([k,t])=><label key={k}>{t}<input type="color" aria-label={t} value={cfg[k]} onChange={e=>set(k,e.target.value)}/></label>)}</div><Range label="金属礼盒" value={cfg.gifts} min={0} max={600} onChange={v=>set('gifts',v)}/><Range label="玻璃彩球" value={cfg.balls} min={0} max={600} onChange={v=>set('balls',v)}/><button className="text-btn" onClick={()=>setCfg({...defaults})}>恢复默认布置</button></>}
       {panel==='album'&&<><p>照片保存在此浏览器中，添加后会环绕树身。</p><input ref={upload} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={e=>add(e.target.files)}/><button className="drop" disabled={busy||!ready} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)add(e.dataTransfer.files);}} onClick={()=>upload.current.click()}><Icon name="upload"/><strong>{busy?'正在装框…':'添加照片'}</strong><small>JPG / PNG / WEBP</small></button><div className="thumbs">{rows.map(r=><figure key={r.id}><img src={r.url} alt={r.name}/><button aria-label={'移除 '+r.name} onClick={async()=>{try{setRows(await stage.current.album.remove(r.id));}catch(e){msg(e.message);}}}>×</button></figure>)}</div></>}
       {panel==='music'&&<><p>播放支持跨域访问的音频链接。连接失败时将切回内置曲目。</p><form onSubmit={async e=>{e.preventDefault();try{const ok=await sound.current.url(address);msg(ok?'已连接外链音乐':'连接失败，已切回内置曲目');}catch(err){msg(err.message);}}}><label className="field-label" htmlFor="url">音频地址</label><input id="url" type="url" required placeholder="https://…" value={address} onChange={e=>setAddress(e.target.value)}/><button className="confirm">连接并播放</button></form><button className="text-btn" onClick={()=>audioAction('next')}>切换内置曲目</button></>}
@@ -99,6 +103,7 @@ export default function App(){
     <footer><div className="status"><i/>{ready?'场景实时渲染':fatal?'场景未启动':'正在点亮星光'}</div><div className="hints"><span><Icon name="orbit"/>拖动旋转</span><span><Icon name="zoom"/>滚轮 / 双指缩放</span><span><Icon name="spark"/>右键落礼 · 左键按住绽放</span></div><div className="signature">AURORA NOËL</div></footer>
     {notice&&<div role="status" className="toast">{notice}</div>}
     {fatal&&<div className="failure"><h2>场景暂未启动</h2><p>{fatal}</p><a href="?lite">打开低配模式</a></div>}
-    {opening&&!fatal&&<Prelude ready={ready} onStart={()=>stage.current.beginEntrance(()=>setOpening(false))} onSkip={skipOpening}/>}
+    {opening&&!fatal&&<Prelude ready={ready} onStart={()=>stage.current.beginEntrance(finishOpening)} onSkip={skipOpening}/>}
+    {booklet&&!fatal&&<GuideBooklet groups={guideGroups} introductory={booklet==='intro'} onDismiss={()=>setBooklet(null)}/>}
   </main>;
 }
