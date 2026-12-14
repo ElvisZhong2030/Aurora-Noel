@@ -21,7 +21,7 @@ function Range({label,value,min,max,step=1,onChange}){return <label className="r
 export default function App(){
   const [opening,setOpening]=useState(true);
   const wishGifts = useRef(null);
-  const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),cursor=useRef(),compass=useRef(),upload=useRef(),camSession=useRef(),timer=useRef();
+  const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),compass=useRef(),upload=useRef(),camSession=useRef(),timer=useRef();
   const [mode,setMode]=useState('tree'),[cfg,setCfg]=useState(defaults),[panel,setPanel]=useState(''),[rows,setRows]=useState([]),[notice,setNotice]=useState(''),[fatal,setFatal]=useState(''),[busy,setBusy]=useState(false);
   const [track,setTrack]=useState({playing:false,title:'极夜序曲',english:'Arctic Nocturne'}),[address,setAddress]=useState('');
   const [cam,setCam]=useState('off'),[status,setStatus]=useState('摄像头未启用'),[fold,setFold]=useState(false),[ready,setReady]=useState(false);
@@ -45,14 +45,12 @@ export default function App(){
     msg('已恢复默认布置和视角');
   }
   function skipOpening(){stage.current?.finishEntrance();setOpening(false);}
-  function stopCamera(){camSession.current?.abort();camSession.current=null;stage.current?.hand(emptyHand);cursor.current.style.opacity=0;setCam('off');setStatus('摄像头未启用');}
+  function stopCamera(){camSession.current?.abort();camSession.current=null;stage.current?.hand(emptyHand);setCam('off');setStatus('摄像头未启用');}
   async function camera(){
     if(cam!=='off'){stopCamera();return;}
     const ctrl=new AbortController();camSession.current=ctrl;setCam('loading');setStatus('正在连接摄像头');
     try{await startHands(video.current,{signal:ctrl.signal,onStatus:s=>{if(!ctrl.signal.aborted)setStatus(s);},onError:e=>{if(!ctrl.signal.aborted){stopCamera();msg(e.message);}},onFrame:f=>{
-      if(ctrl.signal.aborted)return;const selected=stage.current?.hand(f);const p=cursor.current;p.style.opacity=f.visible?1:0;
-      if(f.visible){p.style.left=f.x*100+'%';p.style.top=f.y*100+'%';p.classList.toggle('pinch',f.pinched);}
-      return selected;
+      if(!ctrl.signal.aborted)return stage.current?.hand(f);
     }});
       if(!ctrl.signal.aborted)setCam('on');
     }catch(e){if(!ctrl.signal.aborted){stopCamera();msg(e.message);}}
@@ -99,7 +97,7 @@ export default function App(){
       {!fold&&<div className="cam-gesture-tip">👍 点赞或 ✌ 剪刀手落礼物</div>}
     </section>
     <footer><div className="status"><i/>{ready?'场景实时渲染':fatal?'场景未启动':'正在点亮星光'}</div><div className="hints"><span><Icon name="orbit"/>拖动旋转</span><span><Icon name="zoom"/>滚轮 / 双指缩放</span><span><Icon name="spark"/>右键落礼 · 左键按住绽放</span></div><div className="signature">AURORA NOËL</div></footer>
-    <div ref={cursor} className="hand-cursor"/>{notice&&<div role="status" className="toast">{notice}</div>}
+    {notice&&<div role="status" className="toast">{notice}</div>}
     {fatal&&<div className="failure"><h2>场景暂未启动</h2><p>{fatal}</p><a href="?lite">打开低配模式</a></div>}
     {opening&&!fatal&&<Prelude ready={ready} onStart={()=>stage.current.beginEntrance(()=>setOpening(false))} onSkip={skipOpening}/>}
   </main>;
