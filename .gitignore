@@ -2,5 +2,6 @@ node_modules/
 dist/
 offline/
 public/hands/vision_*
+public/music/
 .sites-runtime/
 

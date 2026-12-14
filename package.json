@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/prepare-hands.mjs",
+    "predev": "node scripts/prepare-hands.mjs && node scripts/prepare-music.mjs",
     "dev": "vite --host 127.0.0.1",
-    "build": "node scripts/prepare-hands.mjs && vite build && node scripts/offline.mjs",
+    "build": "node scripts/prepare-hands.mjs && node scripts/prepare-music.mjs && vite build && node scripts/offline.mjs",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

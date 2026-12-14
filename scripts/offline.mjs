@@ -1,6 +1,7 @@
 import {readFile,writeFile,mkdir,readdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {christmasTracks} from '../src/music-tracks.js';
 const root=fileURLToPath(new URL('../',import.meta.url)),dist=join(root,'dist');
 let html=await readFile(join(dist,'index.html'),'utf8');
 const assetFile=(src)=>readFile(resolve(dist,src));
@@ -18,6 +19,10 @@ const embedded=[];
 for(const [id,file] of Object.entries({sdk:'vision_bundle.mjs',loader:'vision_wasm_nosimd_internal.js',wasm:'vision_wasm_nosimd_internal.wasm',simdLoader:'vision_wasm_internal.js',simdWasm:'vision_wasm_internal.wasm',model:'hand_landmarker.task'})){
   const data=await readFile(join(dist,'hands',file));
   embedded.push('<script type="application/octet-stream" id="hands-'+id+'">'+data.toString('base64')+'</script>');
+}
+for (const {id} of christmasTracks) {
+  const data = await readFile(join(dist, 'music', id + '.wav'));
+  embedded.push('<script type="application/octet-stream" id="music-'+id+'">'+data.toString('base64')+'</script>');
 }
 const bundledNotices=[];
 for (const file of await readdir(join(dist,'licenses'))) bundledNotices.push(file+'\n'+await readFile(join(dist,'licenses',file),'utf8'));
