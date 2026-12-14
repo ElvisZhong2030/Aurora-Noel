@@ -8,6 +8,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {makeTree,treeScale,treeOffset} from './tree.js';
 import {createBackdrop,WinterPass,createSnowfall} from './landscape.js';
 import {createAlbum} from './album.js';
+import {createTurnAxis} from './hand-rotation.js';
 
 export function createStage(canvas,music,onHeading,onGift){
   const lite=new URLSearchParams(location.search).has('lite');
@@ -47,7 +48,8 @@ export function createStage(canvas,music,onHeading,onGift){
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   let pressed=false,handSpread=false,floating=false,handVisible=false,albumAngle=0,elapsed=0,before=0,lastHeading=-10,slow=0,frames=0,frameId;
   const handOrbit=new T.Spherical(),cameraOffset=new T.Vector3();
-  const remainingTurn=new T.Vector2();
+  const yaw=createTurnAxis(), pitch=createTurnAxis();
+  function stopHandTurn(){yaw.stop();pitch.stop();}
   const active=new Set(),events=new AbortController(),opt={signal:events.signal};
   function aim(e){const rect=canvas.getBoundingClientRect();return album.aim((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2,e.pointerType==='touch'?'touch':'mouse');}
   canvas.addEventListener('pointerdown',e=>{
@@ -67,7 +69,7 @@ export function createStage(canvas,music,onHeading,onGift){
     if(!active.size&&e.pointerType!=='touch')canvas.style.cursor=aim(e)?'zoom-in':'grab';
   },opt);
   canvas.addEventListener('pointerleave',()=>album.clearAim(),opt);
-  function resetInput(){active.clear();pressed=false;handSpread=false;handVisible=false;remainingTurn.set(0,0);album.release();album.releaseHand();album.clearAim();}
+  function resetInput(){active.clear();pressed=false;handSpread=false;handVisible=false;stopHandTurn();album.release();album.releaseHand();album.clearAim();}
   window.addEventListener('blur',resetInput,opt);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInput();},opt);
   let entrance=null;
@@ -108,17 +110,16 @@ export function createStage(canvas,music,onHeading,onGift){
     if(document.hidden){before=0;return;}
     const dt=before?Math.min(.14,Math.max(0,(ms-before)/1000)):1/60;before=ms;elapsed+=dt;
     const forming=animateEntrance(ms);
-    // Camera detections arrive between draws. Consume each displacement over render frames.
-    const blend=-Math.expm1(-dt/.072);
-    const handYaw=remainingTurn.x*blend;
+    const handYaw=yaw.advance(dt), handPitch=pitch.advance(dt);
     tree.steer(handVisible,handYaw);
     albumAngle+=handVisible?handYaw:dt*.12;
-    if(Math.abs(remainingTurn.y)>1e-6){
+    if(Math.abs(handPitch)>1e-6){
       handOrbit.setFromVector3(cameraOffset.subVectors(camera.position,controls.target));
-      handOrbit.phi=T.MathUtils.clamp(handOrbit.phi-remainingTurn.y*blend,controls.minPolarAngle,controls.maxPolarAngle);
+      const phi=handOrbit.phi-handPitch;
+      handOrbit.phi=T.MathUtils.clamp(phi,controls.minPolarAngle,controls.maxPolarAngle);
+      if(handOrbit.phi!==phi)pitch.stop();
       camera.position.copy(cameraOffset.setFromSpherical(handOrbit)).add(controls.target);
     }
-    remainingTurn.multiplyScalar(1-blend);
     controls.update();backdrop.uniforms.time.value=elapsed;flakes.material.uniforms.time.value=elapsed;flakes.material.uniforms.pixels.value=dpr*treeScale;tree.update(elapsed,dt,music.sample(),pressed||handSpread,floating,dpr,camera.aspect,forming);album.update(elapsed,dt,albumAngle);
     const heading=(360-controls.getAzimuthalAngle()*180/Math.PI)%360;
     if(Math.abs(heading-lastHeading)>.02){onHeading(heading);lastHeading=heading;}
@@ -138,9 +139,9 @@ export function createStage(canvas,music,onHeading,onGift){
   }
   return {album,beginEntrance,finishEntrance,resetView,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
     if(f.visible && f.steering && !entrance){
-      remainingTurn.x+=f.turnRadians;
-      remainingTurn.y+=f.tiltRadians;
-    }else remainingTurn.set(0,0);
+      yaw.add(f.turnRadians);
+      pitch.add(f.tiltRadians);
+    }else stopHandTurn();
     handSpread=f.visible&&f.spreading;
     if(!f.visible){album.releaseHand();handVisible=false;return false;}
     handVisible=true;

@@ -112,9 +112,15 @@ export function createGestureFilter() {
       const px=1-bases.reduce((sum,i)=>sum+image[i].x,0)/bases.length;
       const py=bases.reduce((sum,i)=>sum+image[i].y,0)/bases.length;
       if(!palmAnchor || now-lastSeen>250) palmAnchor={x:px,y:py};
-      const dx=px-palmAnchor.x, dy=py-palmAnchor.y;
-      if(Math.abs(dx)>=.004){turnRadians=dx*2*Math.PI;palmAnchor.x=px;}
-      if(Math.abs(dy)>=.004){tiltRadians=dy*Math.PI;palmAnchor.y=py;}
+      // Remove the dead zone from each displacement instead of sending it
+      // back as a jump when the hand starts moving slowly.
+      const deadZone=.0035;
+      const nextX=clamp(palmAnchor.x,px-deadZone,px+deadZone);
+      const nextY=clamp(palmAnchor.y,py-deadZone,py+deadZone);
+      turnRadians=(nextX-palmAnchor.x)*2*Math.PI;
+      tiltRadians=(nextY-palmAnchor.y)*Math.PI;
+      palmAnchor.x=nextX;
+      palmAnchor.y=nextY;
     }else palmAnchor=null;
     if (point) {
       const dt = clamp((now - lastSeen) / 1000, 0.008, 0.12);
