@@ -13,9 +13,31 @@ import {WishGifts} from './WishGifts.jsx';
 const bearings = ['N','NE','E','SE','S','SW','W','NW'];
 const scenes=[['tree','tree','圣诞树'],['float','spark','星光漂浮']];
 const panelPages=[['guide','操作指南'],['scene','布置'],['album','相册'],['music','音乐'],['settings','设置']];
+const guideTopics=[
+  {
+    title:'旋转与缩放', icon:'orbit',
+    pointer:[['旋转视角','拖动画面旋转'],['拉近或拉远','滚轮或双指缩放']],
+    gesture:['旋转圣诞树','左右挥手转动树身和相框，上下移动调整视角'],
+  },
+  {
+    title:'绽放星光', icon:'spark',
+    pointer:[['绽放星光','按住画面绽放，松开聚拢']],
+    gesture:['绽放星光','张开手掌绽放，握拳收回'],
+  },
+  {
+    title:'查看照片', icon:'album',
+    pointer:[['查看照片','悬停或轻点相框']],
+    gesture:['选择照片','捏合选中镜头前最近的相框，松开归位'],
+  },
+  {
+    title:'落下礼物', icon:'gift',
+    pointer:[['落下礼物','单击鼠标右键']],
+    gesture:['落下礼物','竖起拇指点赞，或比出剪刀手'],
+  },
+];
 const guideGroups=[
-  ['鼠标与触屏','mouse',[['旋转视角','拖动画面'],['拉近或拉远','滚轮或双指缩放'],['绽放星光','按住画面，松开聚拢'],['查看照片','悬停或轻点相框'],['落下礼物','单击鼠标右键']]],
-  ['摄像头手势','hand',[['旋转圣诞树','左右挥手转动树身和相框，上下移动调整视角'],['选择照片','转到想看的照片，捏合选中镜头前最近的相框，松开归位'],['绽放星光','张开手掌，握拳收回'],['落下礼物','竖起拇指点赞，或比出剪刀手']]]
+  ['鼠标与触屏','mouse',guideTopics.flatMap(topic=>topic.pointer)],
+  ['摄像头手势','hand',guideTopics.map(topic=>topic.gesture)],
 ];
 const emptyHand={visible:false,pinched:false,palm:false,fist:false};
 function Button({icon,label,onClick,className='',...rest}){return <button className={'icon-btn '+className} title={label} aria-label={label} onClick={onClick} {...rest}><Icon name={icon}/></button>;}
@@ -134,6 +156,6 @@ export default function App(){
     {notice&&<div role="status" className="toast">{notice}</div>}
     {fatal&&<div className="failure"><h2>场景暂未启动</h2><p>{fatal}</p><a href="?lite">打开低配模式</a></div>}
     {opening&&!fatal&&<Prelude ready={ready} onStart={()=>stage.current.beginEntrance(finishOpening)} onSkip={skipOpening}/>}
-    {booklet&&!fatal&&<GuideBooklet groups={guideGroups} introductory={booklet==='intro'} onDismiss={()=>setBooklet(null)}/>}
+    {booklet&&!fatal&&<GuideBooklet topics={guideTopics} introductory={booklet==='intro'} onDismiss={()=>setBooklet(null)}/>}
   </main>;
 }

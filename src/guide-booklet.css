@@ -1,162 +1,148 @@
 .guide-booklet {
-  --booklet-ink: #403126;
-  --booklet-line: #8d734b45;
-  width: min(740px, calc(100% - 40px));
+  width: min(500px, calc(100% - 26px));
   max-width: none;
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 24px);
   padding: 0;
-  border: 1px solid #b8a078;
-  border-radius: 7px 12px 12px 7px;
-  background: #eee0c4;
-  color: var(--booklet-ink);
-  box-shadow: 0 28px 85px #030b15bb, 3px 3px 0 #aaa07c;
+  border: 1px solid #ac9066;
+  border-radius: 9px 9px 12px 12px;
+  background: #f3e7cd;
+  color: #49362b;
+  box-shadow: 0 3px #d0bb91, 0 6px #887450, 0 26px 80px #030b15c2;
   overscroll-behavior: contain;
 }
 
-.guide-booklet[open] {
-  display: grid;
-  grid-template-columns: minmax(210px, .74fr) minmax(0, 1.26fr);
-  animation: booklet-open .3s ease-out both;
-}
-
+.guide-booklet[open] { animation: booklet-open .28s ease-out both; }
 .guide-booklet::backdrop {
-  background: #04121aac;
-  backdrop-filter: blur(4px);
+  background: #07152196;
+  backdrop-filter: blur(5px);
 }
-
-.booklet-cover {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 14px;
-  min-height: 100%;
-  padding: 38px 21px;
-  text-align: center;
-  color: #f0d3a0;
-  box-shadow: inset -9px 0 17px #081e1b94;
-  background:
-    repeating-linear-gradient(108deg, #edd2a308 0 1px, transparent 1px 4px),
-    radial-gradient(ellipse at 34% 23%, #35584d, #193830 67%, #132d29);
-}
-
-.booklet-cover::before {
-  position: absolute;
-  inset: 13px;
-  border: 3px double #d8b97d83;
-  border-radius: 3px;
-  pointer-events: none;
-  content: "";
-}
-
-.booklet-mark {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  width: 98px;
-  aspect-ratio: 1;
-  margin-bottom: 10px;
-  border: 1px solid #cfb48078;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 4px #17352c, inset 0 0 0 5px #cfb4805e;
-}
-
-.booklet-mark svg:first-child { margin-bottom: -1px; }
-.booklet-cover > span { font: italic clamp(26px, 4vw, 36px)/1.1 Baskerville, Georgia, serif; }
-.booklet-cover h2 { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: .25em; }
-.booklet-cover h2:focus { outline: none; }
 
 .booklet-paper {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 380px;
-  padding: 36px clamp(20px, 4vw, 39px) 22px;
+  padding: 24px clamp(17px, 4vw, 30px) 23px;
   background:
-    linear-gradient(90deg, #6b502a35, #8b6b3b09 17px, transparent 34px),
-    radial-gradient(ellipse at 80% 20%, #fcf3df, #f2e6cc 62%, #ebddbe);
-  box-shadow: inset -4px 0 #a68b5d42, inset -7px 0 #fff2d987;
+    repeating-linear-gradient(113deg, #a3784f06 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 48% 5%, #fff7e7, #f5e9cf 56%, #e8d5b0);
+}
+
+.booklet-paper::before {
+  position: absolute;
+  inset: 7px;
+  border: 1px solid #a5855275;
+  border-radius: 5px 5px 8px 8px;
+  pointer-events: none;
+  content: "";
 }
 
 .booklet-close {
   position: absolute;
   z-index: 1;
-  top: 11px;
+  top: 13px;
   right: 13px;
   display: grid;
   place-items: center;
-  width: 33px;
-  height: 33px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
 }
 
-.booklet-close:hover, .booklet-back:not(:disabled):hover { background: #9c7d4320; }
-.booklet-content { perspective: 950px; }
-.booklet-page { transform-origin: left center; animation: booklet-page .23s ease-out both; }
-.booklet-page h3 {
+.booklet-close:hover { background: #9c7d4320; }
+.booklet-heading { margin: 1px 32px 18px; text-align: center; }
+.booklet-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin: 0 38px 15px 0;
-  color: #25473d;
-  font: 600 22px/1.35 "Songti SC", "SimSun", Georgia, serif;
+  justify-content: center;
+  gap: 6px;
+  color: #70562d;
+  font: italic 16px/1.2 Baskerville, Georgia, serif;
 }
 
-.booklet-page p { margin: -7px 0 11px; font-size: 13px; line-height: 1.55; }
-.booklet-page dl { margin: 0; }
-.booklet-page dl > div {
-  display: grid;
-  grid-template-columns: 5.7em 1fr;
-  gap: 9px;
-  border-top: 1px solid var(--booklet-line);
-  padding: 9px 0;
-  font-size: 13px;
-  line-height: 1.55;
+.booklet-heading h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 7px 0 0;
+  color: #513525;
+  font: 700 clamp(23px, 5.5vw, 30px)/1.25 "Songti SC", "SimSun", Georgia, serif;
+  letter-spacing: .1em;
 }
 
-.booklet-page dt { font-weight: 650; color: #27463b; }
-.booklet-page dd { margin: 0; }
-.booklet-nav {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+.booklet-heading h2::before, .booklet-heading h2::after {
+  width: 27px;
+  height: 1px;
+  background: #a3834d86;
+  content: "";
+}
+
+.booklet-heading h2:focus { outline: none; }
+.booklet-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.booklet-topic {
+  padding: 10px 11px;
+  border: 1px solid #bb9d694d;
+  border-radius: 6px;
+  background: linear-gradient(155deg, #fff8eac4, #faf0debc);
+  box-shadow: 0 2px 1px #956b3411, inset 0 1px #fffaf0bf;
+}
+
+.booklet-topic h3 {
+  display: flex;
   align-items: center;
   gap: 7px;
-  margin-top: 17px;
-  border-top: 1px solid var(--booklet-line);
-  padding-top: 13px;
-  font-size: 13px;
+  margin: 0 0 7px;
+  color: #29483c;
+  font-size: 14px;
 }
 
-.booklet-nav span { color: #6c5133; font-family: Georgia, serif; font-variant-numeric: tabular-nums; }
-.booklet-nav button { min-height: 36px; padding: 6px 11px; border-radius: 4px; white-space: nowrap; }
-.booklet-nav .booklet-back { justify-self: start; }
-.booklet-nav .booklet-back:disabled { visibility: hidden; }
-.booklet-nav .booklet-next { justify-self: end; color: #fff3d8; background: #294d3f; }
-.booklet-nav .booklet-next:hover { background: #376151; }
+.booklet-topic h3 span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 29px;
+  height: 29px;
+  border: 1px solid #b596605e;
+  border-radius: 50%;
+  background: #efe1c1;
+  color: #77582c;
+}
+
+.booklet-topic dl { display: grid; gap: 6px; margin: 0; }
+.booklet-topic dt { color: #805337; font-size: 10px; font-weight: 650; line-height: 1.3; }
+.booklet-topic dd { margin: 2px 0 0; font-size: 12px; line-height: 1.5; }
+.booklet-actions { display: grid; justify-items: center; gap: 10px; margin-top: 13px; text-align: center; }
+.booklet-actions p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  color: #654c38;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.booklet-actions p svg { flex: none; }
+.booklet-continue {
+  min-width: 121px;
+  min-height: 39px;
+  justify-content: center;
+  padding: 7px 19px;
+  border: 1px solid #6d2e29;
+  border-radius: 4px;
+  background: linear-gradient(#984940, #79342e);
+  box-shadow: inset 0 0 0 2px #e4ac8060;
+  color: #fff3db;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: .08em;
+}
+
+.booklet-continue:hover { background: #9c4940; }
 .guide-booklet button:focus-visible { outline: 2px solid #76623a; outline-offset: 2px; }
+@keyframes booklet-open { from { opacity: 0; transform: translateY(7px) scale(.98); } }
 
-@keyframes booklet-open { from { opacity: 0; transform: translateY(9px) scale(.98); } }
-@keyframes booklet-page { from { opacity: .35; transform: rotateY(-8deg) translateX(-4px); } }
-
-@media (max-width: 620px) {
-  .guide-booklet { width: min(440px, calc(100% - 26px)); }
-  .guide-booklet[open] { grid-template-columns: 1fr; }
-  .booklet-cover {
-    grid-template-columns: auto 1fr;
-    grid-template-rows: auto auto;
-    justify-items: start;
-    align-items: center;
-    gap: 3px 11px;
-    min-height: auto;
-    padding: 16px 25px;
-  }
-  .booklet-cover::before { inset: 7px; }
-  .booklet-cover > span { font-size: 24px; }
-  .booklet-cover h2 { font-size: 13px; }
-  .booklet-mark { grid-row: 1 / 3; width: 49px; margin: 0; box-shadow: none; }
-  .booklet-mark svg:first-child { width: 10px; height: 10px; }
-  .booklet-mark svg:last-child { width: 30px; height: 30px; }
-  .booklet-paper { min-height: 320px; padding-top: 24px; }
-  .booklet-page h3 { font-size: 20px; }
+@media (max-width: 360px) {
+  .booklet-paper { padding-inline: 14px; }
+  .booklet-topics { gap: 6px; }
+  .booklet-topic { padding: 8px; }
+  .booklet-topic h3 { gap: 5px; }
 }
