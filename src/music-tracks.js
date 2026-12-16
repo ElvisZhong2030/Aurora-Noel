@@ -1,3 +1,24 @@
+export const defaultPlaylist = [
+  {
+    id: '1777295881',
+    title: 'All I Want for Christmas Is You',
+    artist: 'Mariah Carey',
+    album: 'merry-christmas-30th-anniversary-edition/1777295879',
+  },
+  {
+    id: '1437587351',
+    title: 'Last Christmas',
+    artist: 'Wham!',
+    album: 'a-very-special-christmas-essential/1437587154',
+  },
+  {
+    id: '1444319982',
+    title: 'Santa Tell Me',
+    artist: 'Ariana Grande',
+    album: 'santa-tell-me-single/1444319981',
+  },
+];
+
 export const christmasTracks = [
   {id: 'silent-night', title: '平安夜', english: 'Silent Night'},
   {id: 'jingle-bells', title: '铃儿响叮当', english: 'Jingle Bells'},

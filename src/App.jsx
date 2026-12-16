@@ -1,7 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createStage} from './stage.js';
 import {createMusic} from './audio.js';
-import {christmasTracks} from './music-tracks.js';
+import {christmasTracks,defaultPlaylist} from './music-tracks.js';
 import {startHands} from './hands.js';
 import {defaults} from './tree.js';
 import {Icon} from './Icons.jsx';
@@ -49,6 +49,7 @@ export default function App(){
   const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),compass=useRef(),upload=useRef(),musicInput=useRef(),camSession=useRef(),timer=useRef();
   const [mode,setMode]=useState('tree'),[cfg,setCfg]=useState(defaults),[panel,setPanel]=useState(''),[rows,setRows]=useState([]),[notice,setNotice]=useState(''),[fatal,setFatal]=useState(''),[busy,setBusy]=useState(false);
   const [track,setTrack]=useState({...christmasTracks[0],playing:false,loading:false}),[address,setAddress]=useState('');
+  const [onlineTrack,setOnlineTrack]=useState(defaultPlaylist[0]),[onlinePlayerOpen,setOnlinePlayerOpen]=useState(false);
   const [importedMusic,setImportedMusic]=useState([]),[importing,setImporting]=useState(false);
   const [cam,setCam]=useState('off'),[status,setStatus]=useState('摄像头未启用'),[fold,setFold]=useState(false),[ready,setReady]=useState(false);
   const msg=s=>{setNotice(s);clearTimeout(timer.current);timer.current=setTimeout(()=>setNotice(''),4800);};
@@ -84,6 +85,27 @@ export default function App(){
   }
   async function add(files){if(!files?.length||!stage.current)return;setBusy(true);try{const r=await stage.current.album.add(files);setRows(r);msg('照片已保存到本机相册');}catch(e){msg('添加失败 · '+e.message);}finally{setBusy(false);if(upload.current)upload.current.value='';}}
   const audioAction=(fn,...args)=>{sound.current?.[fn](...args)?.catch(e=>msg(e.message));};
+  function openOnlineSong(song){
+    audioAction('stop');
+    setOnlineTrack(song);
+    setOnlinePlayerOpen(true);
+    setPanel('');
+  }
+  function useLocalAudio(fn,...args){
+    setOnlinePlayerOpen(false);
+    setOnlineTrack(null);
+    audioAction(fn,...args);
+  }
+  function toggleMusic(){
+    if(!onlineTrack){audioAction('toggle');return;}
+    if(onlinePlayerOpen)setOnlinePlayerOpen(false);
+    else openOnlineSong(onlineTrack);
+  }
+  function nextSong(){
+    if(!onlineTrack){audioAction('next');return;}
+    const index=defaultPlaylist.indexOf(onlineTrack);
+    openOnlineSong(defaultPlaylist[(index+1)%defaultPlaylist.length]);
+  }
   async function importMusic(event){
     const files=Array.from(event.currentTarget.files);
     event.currentTarget.value='';
@@ -99,12 +121,17 @@ export default function App(){
   async function playAddress(event){
     event.preventDefault();
     try {
+      const link=new URL(address);
+      if(!['http:','https:'].includes(link.protocol))throw new Error('请输入 HTTP 或 HTTPS 音频地址');
+      setOnlinePlayerOpen(false);
+      setOnlineTrack(null);
       const result=await sound.current?.url(address);
       if(result===true)msg('已连接外链音乐');
       if(result===false)msg('连接失败，已切回本地曲目');
     } catch(error) { msg(error.message); }
   }
   const audioActive=track.playing||track.loading;
+  const displayedTrack=onlineTrack??track;
   const full=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();if(p)p.catch(()=>msg('此浏览器未开放全屏功能'));else msg('此浏览器未开放全屏功能');};
   return <main className={opening && !fatal ? 'has-prelude' : ''}>
     <canvas ref={canvas} className="world" aria-label="可旋转和缩放的三维极光圣诞树"/>
@@ -116,7 +143,7 @@ export default function App(){
           return <span key={index} style={{left:index*90}}>{bearings[(index+8)%8]}</span>;
         })}
       </div><em/></div>
-      <div className="header-actions"><button className={'sound-btn '+(track.playing?'on':'')} onClick={()=>audioAction('toggle')}><i className="bars"><b/><b/><b/><b/></i>{track.loading?'正在载入音乐':track.playing?'音乐已开启':'开启音乐'}</button><span className="short-rule"/><Button icon="full" label="切换全屏" onClick={full}/></div>
+      <div className="header-actions"><button className={'sound-btn '+(track.playing?'on':'')} onClick={toggleMusic}><i className="bars"><b/><b/><b/><b/></i>{onlinePlayerOpen?'关闭在线播放器':track.loading?'正在载入音乐':track.playing?'音乐已开启':'开启音乐'}</button><span className="short-rule"/><Button icon="full" label="切换全屏" onClick={full}/></div>
     </header>
     <section className={'hero '+(panel?'obscured':'')} aria-label="展示模式">
       <div className="eyebrow"><i/> 极光圣诞树</div><h1>Aurora<br/><em>Noël<span>.</span></em></h1>
@@ -134,19 +161,29 @@ export default function App(){
       {panel==='album'&&<><p>照片保存在此浏览器中，添加后会环绕树身。</p><input ref={upload} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={e=>add(e.target.files)}/><button className="drop" disabled={busy||!ready} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)add(e.dataTransfer.files);}} onClick={()=>upload.current.click()}><Icon name="upload"/><strong>{busy?'正在装框…':'添加照片'}</strong><small>JPG / PNG / WEBP</small></button><div className="thumbs">{rows.map(r=><figure key={r.id}><img src={r.url} alt={r.name}/><button aria-label={'移除 '+r.name} onClick={async()=>{try{setRows(await stage.current.album.remove(r.id));}catch(e){msg(e.message);}}}>×</button></figure>)}</div></>}
       {panel==='music'&&<>
         <div className="music-panel-heading">
-          <h3 className="music-heading">音乐曲目</h3>
+          <h3 className="music-heading">默认歌单</h3>
           <input ref={musicInput} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple hidden
             aria-label="选择本机音乐文件" onChange={importMusic}/>
           <button className="music-import" type="button" disabled={importing} onClick={()=>musicInput.current.click()}>
             <Icon name="upload" size={14}/>{importing?'导入中…':'导入音乐'}
           </button>
         </div>
-        <ul className="music-tracks" aria-label="音乐曲目">
+        <ul className="music-tracks" aria-label="默认歌单">
+          {defaultPlaylist.map(song=><li key={song.id}>
+            <button type="button" className="music-track" aria-current={onlineTrack?.id===song.id?'true':undefined} onClick={()=>openOnlineSong(song)}>
+              <span className="music-track-icon"><Icon name="play" size={15}/></span>
+              <span className="music-track-name" lang="en"><strong>{song.title}</strong><small>{song.artist}</small></span>
+            </button>
+          </li>)}
+        </ul>
+        <details className="local-music" open={importedMusic.length>0 || !onlineTrack}>
+          <summary>离线与导入曲目</summary>
+          <ul className="music-tracks" aria-label="离线与导入曲目">
           {[...importedMusic,...christmasTracks].map(song=>{
-            const selected=track.id===song.id;
+            const selected=!onlineTrack&&track.id===song.id;
             const active=selected&&audioActive;
             return <li key={song.id}>
-              <button type="button" className="music-track" aria-current={selected?'true':undefined} onClick={()=>audioAction('choose',song.id)}>
+              <button type="button" className="music-track" aria-current={selected?'true':undefined} onClick={()=>useLocalAudio('choose',song.id)}>
                 <span className="music-track-icon"><Icon name={active?'pause':'play'} size={15}/></span>
                 <span className="music-track-name"><strong>{song.title}</strong>{song.imported?<small>本机音频</small>:<small lang="en">{song.english}</small>}</span>
                 {selected&&<span className="music-track-state">{track.loading?'载入中':track.playing?'播放中':'已选中'}</span>}
@@ -154,7 +191,8 @@ export default function App(){
               {song.imported&&<Button icon="close" className="music-track-remove" label={'移除 '+song.title} onClick={()=>audioAction('removeImport',song.id)}/>}
             </li>;
           })}
-        </ul>
+          </ul>
+        </details>
         <form className="music-link-form" onSubmit={playAddress}>
           <label className="field-label" htmlFor="url">外链音频地址</label>
           <input id="url" type="url" required placeholder="https://…" value={address} onChange={e=>setAddress(e.target.value)}/>
@@ -164,7 +202,29 @@ export default function App(){
       {panel==='settings'&&<><p>恢复默认配色、粒子和装饰数量，并回到圣诞树的初始视角。</p><button className="confirm" disabled={!ready} onClick={resetScene}>重置场景</button></>}
       </div>
     </section>}
-    <section className={'player '+(track.playing?'playing':'')} aria-label="音乐播放器"><button className="art-btn" title="音乐设置" aria-label="音乐设置" onClick={()=>togglePanel('music')}><Cover/></button><button className="track-name" title="选择或导入音乐" onClick={()=>togglePanel('music')}><small><Icon name="headphones" size={12}/>{track.imported?'本机音频':track.id?'圣诞曲目':'音频直链'}</small><strong>{track.title}</strong>{track.english&&<em>{track.english}</em>}</button><button className="play-btn" aria-label={track.loading?'取消载入':track.playing?'暂停':'播放'} onClick={()=>audioAction('toggle')}><Icon name={audioActive?'pause':'play'} size={18}/></button><Button icon="next" label="下一首" onClick={()=>audioAction('next')}/></section>
+    <section className={'player '+(track.playing?'playing':'')} aria-label="音乐播放器">
+      <button className="art-btn" title="音乐设置" aria-label="音乐设置" onClick={()=>togglePanel('music')}><Cover/></button>
+      <button className="track-name" title="选择或导入音乐" onClick={()=>togglePanel('music')}>
+        <small><Icon name="headphones" size={12}/>{onlineTrack?'在线音乐':track.imported?'本机音频':track.id?'圣诞曲目':'音频直链'}</small>
+        <strong>{displayedTrack.title}</strong>
+        {(displayedTrack.artist||displayedTrack.english)&&<em>{displayedTrack.artist||displayedTrack.english}</em>}
+      </button>
+      <button className="play-btn" aria-label={onlineTrack?(onlinePlayerOpen?'关闭在线播放器':'打开在线播放器'):track.loading?'取消载入':track.playing?'暂停':'播放'} onClick={toggleMusic}>
+        <Icon name={onlinePlayerOpen?'close':audioActive?'pause':'play'} size={18}/>
+      </button>
+      <Button icon="next" label="下一首" onClick={nextSong}/>
+    </section>
+    {onlinePlayerOpen&&onlineTrack&&<section className="online-music-player" aria-label="在线播放器">
+      <div className="online-music-head"><span>Apple Music</span><Button icon="close" label="关闭 Apple Music" onClick={()=>setOnlinePlayerOpen(false)}/></div>
+      {navigator.onLine
+        ? <iframe key={onlineTrack.id} title={onlineTrack.title+' · Apple Music'} height="150" allow="autoplay *; encrypted-media *"
+            src={'https://embed.music.apple.com/us/album/'+onlineTrack.album+'?i='+onlineTrack.id+'&l=zh-Hans'}/>
+        : <p>联网后可播放在线曲目。</p>}
+      <div className="online-music-actions">
+        <button type="button" onClick={()=>useLocalAudio('choose',christmasTracks[0].id)}>播放离线曲目</button>
+        <a href={'https://music.apple.com/us/song/'+onlineTrack.id} target="_blank" rel="noreferrer">在 Apple Music 打开 ↗</a>
+      </div>
+    </section>}
     <section className={'camera-card '+(fold?'fold ':'')+(cam==='on'?'stream':'')}>
       <div className="cam-head"><span><Icon name="hand" size={15}/>手势控制</span><Button icon={fold?'plus':'minus'} label={fold?'展开预览':'收起预览'} onClick={()=>setFold(!fold)}/></div>
       <div className="cam-body"><video muted playsInline ref={video}/><i className="corner tl"/><i className="corner tr"/><i className="corner bl"/><i className="corner br"/>

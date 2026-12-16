@@ -108,6 +108,11 @@ export function createMusic(notify, onError = () => {}, onLibraryChange = () => 
   }
 
   return {
+    stop() {
+      if (!playing && !loading) return;
+      pause();
+      send();
+    },
     async toggle() {
       if (playing || loading) {
         pause();
