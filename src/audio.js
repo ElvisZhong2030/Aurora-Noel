@@ -1,6 +1,8 @@
 import {christmasTracks} from './music-tracks.js';
+import {canPlayFile, deleteMusicTrack, readMusicLibrary, saveMusicTracks} from './music-library.js';
 
 function localAudio(track) {
+  if (track.file) return URL.createObjectURL(track.file);
   const embedded = document.getElementById('music-' + track.id);
   if (!embedded) return new URL('./music/' + track.id + '.wav', document.baseURI).href;
   const data = embedded.textContent;
@@ -10,10 +12,20 @@ function localAudio(track) {
   return URL.createObjectURL(new Blob([bytes], {type: 'audio/wav'}));
 }
 
-export function createMusic(notify, onError = () => {}) {
+export function createMusic(notify, onError = () => {}, onLibraryChange = () => {}) {
   let ctx, analyser, freq, media, objectUrl;
-  let index = 0, track = christmasTracks[0], playing = false, loading = false, request = 0, level = 0;
-  const send = () => notify({...track, playing, loading});
+  let selected = christmasTracks[0], track = selected;
+  let imported = [], disposed = false, playing = false, loading = false, request = 0, level = 0;
+  const catalog = () => [...christmasTracks, ...imported];
+  const describe = ({id, title, english, file}) => ({id, title, english, imported: Boolean(file)});
+  const send = () => notify({...describe(track), playing, loading});
+  const sendLibrary = () => {
+    if (!disposed) onLibraryChange(imported.map(describe));
+  };
+  const restore = readMusicLibrary().then(tracks => {
+    imported = tracks.sort((a, b) => a.added - b.added);
+    sendLibrary();
+  }).catch(() => {});
 
   function init() {
     if (ctx) return;
@@ -33,7 +45,7 @@ export function createMusic(notify, onError = () => {}) {
     media.onerror = () => {
       if (!playing || !media.error) return;
       if (!track.id) {
-        select(index).catch(onError);
+        select(selected).catch(onError);
       } else {
         playing = false;
         send();
@@ -82,37 +94,77 @@ export function createMusic(notify, onError = () => {}) {
     }
   }
 
-  async function select(nextIndex) {
+  async function select(next) {
     init();
-    index = nextIndex;
-    const next = christmasTracks[index];
+    selected = next;
     if (track !== next || !media.hasAttribute('src') || media.error) load(next, localAudio(next));
     return play();
+  }
+
+  function pause() {
+    request++;
+    media.pause();
+    playing = loading = false;
   }
 
   return {
     async toggle() {
       if (playing || loading) {
-        request++;
-        media.pause();
-        playing = loading = false;
+        pause();
         send();
         return;
       }
-      if (track.id) return select(index);
+      if (track.id) return select(selected);
       try {
         return await play(8500);
       } catch {
-        return select(index);
+        return select(selected);
       }
     },
     async choose(id) {
-      const next = christmasTracks.findIndex(song => song.id === id);
-      if (next === -1) return;
+      const next = catalog().find(song => song.id === id);
+      if (!next) return;
       if (track.id === id && (playing || loading)) return this.toggle();
       return select(next);
     },
-    next() { return select((index + 1) % christmasTracks.length); },
+    next() {
+      const songs = catalog();
+      return select(songs[(songs.indexOf(selected) + 1) % songs.length]);
+    },
+    async importFiles(files) {
+      const supported = await Promise.all(files.map(canPlayFile));
+      const added = Date.now();
+      const tracks = files.flatMap((file, index) => supported[index] ? [{
+        id: 'import-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join(''),
+        title: file.name.replace(/\.[^.]+$/, '') || file.name,
+        english: '',
+        file,
+        added: added + index / 1000,
+      }] : []);
+      await restore;
+      if (disposed || !tracks.length) return {count: 0, skipped: files.length};
+      const saved = await saveMusicTracks(tracks).then(() => true, () => false);
+      imported = [...imported, ...tracks.map(song => ({...song, temporary: !saved}))];
+      sendLibrary();
+      return {count: tracks.length, skipped: files.length - tracks.length, saved};
+    },
+    async removeImport(id) {
+      const song = imported.find(entry => entry.id === id);
+      if (!song) return;
+      if (!song.temporary) await deleteMusicTrack(id);
+      imported = imported.filter(song => song.id !== id);
+      if (selected.id === id) selected = christmasTracks[0];
+      if (track.id === id) {
+        pause();
+        media.removeAttribute('src');
+        media.load();
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = null;
+        track = selected;
+        send();
+      }
+      sendLibrary();
+    },
     async url(value) {
       const link = new URL(value);
       if (!['http:', 'https:'].includes(link.protocol)) throw new Error('请输入 HTTP 或 HTTPS 音频地址');
@@ -121,7 +173,7 @@ export function createMusic(notify, onError = () => {}) {
       try {
         return await play(8500);
       } catch {
-        return (await select(index)) ? false : null;
+        return (await select(selected)) ? false : null;
       }
     },
     sample() {
@@ -136,6 +188,7 @@ export function createMusic(notify, onError = () => {}) {
       return level;
     },
     dispose() {
+      disposed = true;
       request++;
       if (!media) return;
       media.onerror = null;
