@@ -176,7 +176,7 @@ export async function startHands(video, { onFrame, onStatus = () => {}, onError 
     assertActive();
     status('等待手掌进入画面');
 
-    let previousFrame = -1, busy = false;
+    let previousFrame = -1, busy = false, motionStatus = '', motionStatusUntil = 0;
     async function loop(now) {
       if (stopped) return;
       raf = requestAnimationFrame(loop);
@@ -192,9 +192,14 @@ export async function startHands(video, { onFrame, onStatus = () => {}, onError 
         if (stopped) return;
         const state = interpret(image, world, now, video.videoWidth / video.videoHeight);
         const selected=onFrame(state);
+        if (state.dropGift || state.sweepRadians) {
+          motionStatus = state.dropGift ? '下挥 · 礼盒已落下' :
+            state.sweepRadians > 0 ? '右扫 · 向右拨转' : '左扫 · 向左拨转';
+          motionStatusUntil = now + 650;
+        } else if (!state.visible || state.pinched || state.fist) motionStatusUntil = 0;
         status(!state.visible ? '等待手掌进入画面' : state.fist ? '握拳 · 星光回位' :
-          state.pinched ? (selected ? '捏合 · 已选中照片' : '捏合 · 等待相框') : state.palm ? '张掌 · 星光绽放' :
-          state.thumbsUp ? '点赞 · 礼盒已落下' : state.victory ? '剪刀手 · 礼盒已落下' :
+          state.pinched ? (selected ? '捏合 · 已选中照片' : '捏合 · 等待相框') : now < motionStatusUntil ? motionStatus :
+          state.palm ? '张掌 · 星光绽放' :
           state.steering ? '移动手掌 · 旋转圣诞树' : '跟踪手掌');
       } catch (error) { fail(error); } finally { busy = false; }
     }

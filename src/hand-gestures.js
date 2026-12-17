@@ -1,5 +1,7 @@
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+const palmBases = [0, 5, 9, 13, 17];
+const swipeRadians = Math.PI / 12;
 
 function hold(enterMs, exitMs, minEnterFrames = 1) {
   let active = false;
@@ -33,10 +35,64 @@ function fingerExtension(hand, base) {
   return cosine < -0.5 ? 2 : cosine < -0.2 ? 1 : 0;
 }
 
+function createPalmMotion() {
+  let previous, candidate, active;
+  let lastGift = -Infinity;
+  return function update(point, screenPalm, aspect, now) {
+    const last = previous;
+    previous = point && { ...point, time: now };
+    const idle = { blocksSteering: false, sweeping: false, sweepRadians: 0, dropGift: false };
+    if (!point || !last || now - last.time > 150) {
+      candidate = active = null;
+      return idle;
+    }
+
+    const dx = point.x - last.x;
+    const dy = (point.y - last.y) / aspect;
+    const elapsed = Math.max(now - last.time, 12);
+    const speed = Math.hypot(dx, dy) * 1000 / elapsed;
+    const fastSpeed = Math.max(.34, screenPalm * 2.6);
+    if (active) {
+      if (speed >= fastSpeed * .65) active.lastMotion = now;
+      const sweeping = active.kind === 'side';
+      if (now - active.start >= 155 && now - active.lastMotion >= 95) active = null;
+      return { ...idle, blocksSteering: true, sweeping };
+    }
+
+    const horizontal = Math.abs(dx) >= Math.abs(dy) * 1.55;
+    const downward = dy > Math.abs(dx) * 1.55;
+    const kind = horizontal ? 'side' : downward ? 'down' : null;
+    const direction = horizontal ? Math.sign(dx) : 1;
+    const continues = candidate?.kind === kind && candidate.direction === direction &&
+      now - candidate.start.time <= 230;
+    if (!kind || speed < fastSpeed * (continues ? .68 : 1)) {
+      candidate = null;
+      return idle;
+    }
+    // Reserve fast motion immediately so it can't also feed continuous steering.
+    if (!continues) candidate = { kind, direction, start: last, steps: 0 };
+    candidate.steps++;
+    const travelX = (point.x - candidate.start.x) * direction;
+    const travelY = (point.y - candidate.start.y) / aspect;
+    const travel = horizontal ? travelX : travelY;
+    const drift = horizontal ? Math.abs(travelY) : Math.abs(travelX);
+    const threshold = horizontal ? Math.max(.055, screenPalm * .54) : Math.max(.065, screenPalm * .63);
+    if (candidate.steps < 2 || now - candidate.start.time < 40 || travel < threshold || travel < drift * 1.55) {
+      return { ...idle, blocksSteering: true };
+    }
+
+    active = { kind, start: now, lastMotion: now };
+    candidate = null;
+    if (horizontal) return { ...idle, blocksSteering: true, sweeping: true, sweepRadians: direction * swipeRadians };
+    const dropGift = now - lastGift >= 380;
+    if (dropGift) lastGift = now;
+    return { ...idle, blocksSteering: true, dropGift };
+  };
+}
+
 export function createGestureFilter() {
   let pinch, open, closed, point, lastSeen, missing, palmAnchor, spreading;
-  // A held gift gesture must survive camera dropouts without firing again.
-  const gift = hold(120, 120, 3);
+  const trackPalmMotion = createPalmMotion();
   const reset = () => {
     pinch = hold(60, 60);
     open = hold(60, 60);
@@ -53,13 +109,13 @@ export function createGestureFilter() {
     if (!image?.length) {
       missing = true;
       palmAnchor = null;
-      gift.interrupt();
+      trackPalmMotion(null);
       if (now - lastSeen >= lossTimeout) reset();
       else { pinch.interrupt(); open.interrupt(); closed.interrupt(); }
       return {
         visible: Boolean(point), x: point?.x ?? 0.5, y: point?.y ?? 0.5,
-        pinched: pinch.active, palm: open.active, spreading, fist: closed.active, victory:false, dropGift:false,
-        steering:false, turnRadians:0, tiltRadians:0,
+        pinched: pinch.active, palm: open.active, spreading, fist: closed.active, dropGift: false,
+        steering: false, sweeping: false, sweepRadians: 0, turnRadians: 0, tiltRadians: 0,
       };
     }
     if (missing && now - lastSeen >= lossTimeout) reset();
@@ -79,8 +135,7 @@ export function createGestureFilter() {
       distance(hand[tip], hand[0]) < distance(hand[tip - 2], hand[0]) * 1.04).length;
     const curled = folded >= 3 && straight === 0;
     const indexTucked = distance(hand[8],hand[0]) < .90 * distance(hand[5],hand[0]);
-    // For a thumbs-up the thumb must clear the folded fingers and point upward
-    // in the camera image, even when the palm is turned sideways.
+    // Keep an upright thumb distinct from a closed fist.
     const thumbRise = (image[2].y - image[4].y) / aspect;
     const knuckleTop = Math.min(image[5].y, image[6].y, image[9].y, image[10].y);
     const thumbsUp = curled && ratio > .60 &&
@@ -90,27 +145,22 @@ export function createGestureFilter() {
     const fistPose = curled && !thumbsUp && (indexTucked || ratio >= .60);
     const pinched = pinch.update(!fistPose && (pinch.active ? ratio < 0.60 : ratio <= 0.35), now);
     const fist = closed.update(fistPose && !pinched, now);
-    const palm = open.update(straight >= 3 && extension.every(Boolean) && ratio > 0.60, now);
+    const openPose = straight >= 3 && extension.every(Boolean) && ratio > 0.60;
+    const palm = open.update(openPose, now);
     // Open palm starts the burst. Pinching and releasing a photo are independent.
     if (fist) spreading = false;
     else if (palm && !pinched) spreading = true;
-    const apart = distance(hand[8], hand[12]);
-    const vPose = extension[0] === 2 && extension[1] === 2 &&
-      extension[2] === 0 && extension[3] === 0 && ratio > .50 &&
-      apart > Math.max(.32 * width, 1.20 * distance(hand[6], hand[10]));
-    const giftPose = vPose || thumbsUp;
-    const wasActive = gift.active;
-    const giftActive = gift.update(giftPose && !pinched, now);
     const closingPinch=pinched || ratio<=.35;
     const x=clamp(1-(pinched?(image[4].x+image[8].x)/2:image[8].x),0,1);
     const y=clamp(pinched?(image[4].y+image[8].y)/2:image[8].y,0,1);
-    const steering=!closingPinch && !fistPose && !fist && !giftPose && !giftActive;
+    // Wrist and knuckles track palm translation independently of the fingertips.
+    const px = 1 - palmBases.reduce((sum, i) => sum + image[i].x, 0) / palmBases.length;
+    const py = palmBases.reduce((sum, i) => sum + image[i].y, 0) / palmBases.length;
+    const canSteer = !closingPinch && !fistPose && !fist && !thumbsUp;
+    const motion = trackPalmMotion(canSteer && openPose ? { x: px, y: py } : null, screenPalm, aspect, now);
+    const steering = canSteer && !motion.blocksSteering;
     let turnRadians=0, tiltRadians=0;
     if(steering){
-      // Wrist and four knuckles track translation without reacting to fingertip motion.
-      const bases=[0,5,9,13,17];
-      const px=1-bases.reduce((sum,i)=>sum+image[i].x,0)/bases.length;
-      const py=bases.reduce((sum,i)=>sum+image[i].y,0)/bases.length;
       if(!palmAnchor || now-lastSeen>250) palmAnchor={x:px,y:py};
       // Remove the dead zone from each displacement instead of sending it
       // back as a jump when the hand starts moving slowly.
@@ -136,7 +186,7 @@ export function createGestureFilter() {
     }
     lastSeen = now;
     return { visible: true, ...point, pinched, palm: !pinched && palm, spreading, fist: !pinched && fist,
-      victory:giftActive && vPose, thumbsUp:giftActive && thumbsUp,
-      dropGift:giftActive && !wasActive, steering, turnRadians, tiltRadians };
+      dropGift: motion.dropGift, sweeping: motion.sweeping, sweepRadians: motion.sweepRadians,
+      steering, turnRadians, tiltRadians };
   };
 }

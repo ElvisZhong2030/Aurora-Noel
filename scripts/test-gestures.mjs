@@ -80,50 +80,68 @@ const scissors = hand(1);
 scissors[8].x -= .03;
 scissors[12].x += .03;
 for (const tip of [16,20]) scissors[tip].y = .59;
-const gifts = createGestureFilter();
-const pose = (points, t) => gifts(points, points, t);
-assert.equal(pose(scissors,0).dropGift,false);
-assert.equal(pose(scissors,100).dropGift,false);
-assert.equal(pose(scissors,145).dropGift,true);
-assert.equal(pose(scissors,420).dropGift,false);
-pose(null,600);
-assert.equal(pose(scissors,700).dropGift,false);
-pose(hand(1),750);
-pose(scissors,800);
-assert.equal(pose(scissors,900).dropGift,false);
-for (const t of [1100,1180,1260]) assert.equal(pose(hand(1),t).dropGift,false);
-for (const t of [1400,1500,1600,1700]) {
-  const state = pose(scissors,t);
-  assert.equal(state.dropGift,t===1600);
-  if (state.victory) assert.ok(!state.fist && !state.pinched && !state.palm);
-}
-for (const other of [hand(.2),hand(1),hand(1,true)]) {
-  const check = createGestureFilter();
-  for (const t of [0,80,160,240]) assert.equal(check(other,other,t).dropGift,false);
-}
-console.log('Passed V-sign confirmation, one gift per pose, dropout, jitter and rearming.');
-
 const like = hand(1, true);
 like[2] = toPoint(.35, .57);
 like[3] = toPoint(.34, .48);
 like[4] = toPoint(.33, .38);
-for (const mirrored of [false, true]) {
+function translatePalm(pose = hand(1), aspect = 4 / 3) {
   const detect = createGestureFilter();
-  const send = (points, time) => detect(points?.map(p => ({
-    ...p, x:mirrored ? 1-p.x : p.x,
-  })), points, time, 4/3);
-  for (const t of [0, 60, 120, 220]) {
-    const state = send(like,t);
-    assert.equal(state.dropGift, t===120);
-    assert.equal(state.thumbsUp, t>=120);
-    assert.ok(!state.steering && !state.fist && !state.pinched && !state.palm);
-  }
-  send(null,350);
-  for (const t of [410,480,550]) assert.equal(send(like,t).dropGift,false);
-  for (const t of [610,680,750]) assert.equal(send(hand(1,true),t).dropGift,false);
-  for (const t of [820,880,940]) assert.equal(send(like,t).dropGift,t===940);
+  return (time, screenX, screenY) => {
+    const image = screenX == null ? null : pose.map(p => ({ ...p, x: p.x - screenX, y: p.y + screenY }));
+    return detect(image, pose, time, aspect);
+  };
 }
-console.log('Passed left and right thumbs-up, held pose, tracking loss, fist and repeat.');
+
+for (const direction of [-1, 1]) {
+  for (const interval of [33, 67]) {
+    const send = translatePalm();
+    const frames = [0, .048, .099, .145, .19, .21, .21, .21, .21, .21, .21]
+      .map((x, i) => send(i * interval, direction * x, .004 * i));
+    const swipes = frames.filter(state => state.sweepRadians);
+    assert.equal(swipes.length, 1);
+    assert.equal(swipes[0].sweepRadians, direction * Math.PI / 12);
+    assert.ok(frames.slice(1, 5).every(state => !state.steering && !state.turnRadians && !state.tiltRadians));
+    assert.ok(frames.every(state => !state.dropGift));
+  }
+}
+
+const slowPalm = translatePalm();
+const slowMoves = [0, .007, .015, .025, .033, .041].map((x, i) => slowPalm(i * 33, x, x * .8));
+assert.ok(slowMoves.every(state => state.steering && !state.sweepRadians && !state.dropGift));
+assert.ok(slowMoves.at(-1).turnRadians > 0 && slowMoves.at(-1).tiltRadians > 0);
+
+const giftMotion = translatePalm();
+const down = [0, .065, .13, .19, .24, .29, .29, .29, .29, .29];
+const firstDrop = down.map((y, i) => giftMotion(i * 33, 0, y));
+assert.equal(firstDrop.filter(state => state.dropGift).length, 1);
+assert.ok(firstDrop.slice(1, 6).every(state => !state.steering && !state.turnRadians && !state.tiltRadians));
+assert.ok(firstDrop.every(state => !state.sweepRadians));
+for (const [time, y] of [[340, .21], [380, .13], [420, .06], [454, 0], [495, 0]]) {
+  assert.equal(giftMotion(time, 0, y).dropGift, false);
+}
+assert.equal(down.filter((y, i) => giftMotion(530 + i * 33, 0, y).dropGift).length, 1);
+
+const portrait = translatePalm(hand(1), 9 / 16);
+assert.equal(down.filter((y, i) => portrait(i * 42, 0, y * .48).dropGift).length, 1);
+
+for (const pose of [scissors, like, hand(.2), hand(1, true)]) {
+  const send = translatePalm(pose);
+  assert.ok(down.every((y, i) => !send(i * 33, 0, y).dropGift));
+}
+for (const trajectory of [
+  [[0, 0], [.004, .002], [.003, -.004], [0, 0]],
+  [[0, 0], [.007, -.08], [.014, -.16], [.020, -.23]],
+  [[0, 0], [.04, .06], [.08, .12], [.12, .18]],
+  [[0, 0], [.13, 0], [.13, 0]],
+  [[0, 0], [.04, 0], [null, 0], [.18, 0], [.22, 0]],
+]) {
+  const send = translatePalm();
+  assert.ok(trajectory.every(([x, y], i) => {
+    const state = send(i * 33, x, y);
+    return !state.sweepRadians && !state.dropGift;
+  }));
+}
+console.log('Passed short mirrored sweeps, continuous slow steering, downward gift, rearming, and motion rejection.');
 
 const spread = createGestureFilter(), opened = hand(1);
 spread(opened,opened,0);
@@ -167,7 +185,7 @@ assert.equal(sweep(-.1,90).turnRadians,0);
 assert.equal(sweep(.2,500).turnRadians,0);
 const nearPinch=indexOnly.map(p=>({...p}));
 nearPinch[4]={...nearPinch[8]};
-for(const pose of [nearPinch,scissors,hand(1,true)]){
+for(const pose of [nearPinch,hand(1,true)]){
   const f=sweep(.1,520,pose);
   assert.equal(f.steering,false);
   assert.equal(f.turnRadians,0);
