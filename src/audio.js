@@ -1,23 +1,26 @@
 import {christmasTracks} from './music-tracks.js';
+import {initialLocalTrack, preloadedTracks} from './preloaded-music.js';
 import {canPlayFile, deleteMusicTrack, readMusicLibrary, saveMusicTracks} from './music-library.js';
 
 function localAudio(track) {
   if (track.file) return URL.createObjectURL(track.file);
-  const embedded = document.getElementById('music-' + track.id);
-  if (!embedded) return new URL('./music/' + track.id + '.wav', document.baseURI).href;
-  const data = embedded.textContent;
+  const embedded = track.recording ? null : document.getElementById('music-' + track.id);
+  if (!track.recording && !embedded) return new URL('./music/' + track.id + '.wav', document.baseURI).href;
+  const data = track.recording ? track.recording.slice(track.recording.indexOf(',') + 1) : embedded.textContent;
+  const type = track.recording ? track.recording.slice(5, track.recording.indexOf(';')) : 'audio/wav';
   const bytes = typeof Uint8Array.fromBase64 === 'function'
     ? Uint8Array.fromBase64(data)
     : Uint8Array.from(atob(data), char => char.charCodeAt(0));
-  return URL.createObjectURL(new Blob([bytes], {type: 'audio/wav'}));
+  return URL.createObjectURL(new Blob([bytes], {type}));
 }
 
 export function createMusic(notify, onError = () => {}, onLibraryChange = () => {}) {
   let ctx, analyser, freq, media, objectUrl;
-  let selected = christmasTracks[0], track = selected;
+  let selected = initialLocalTrack, track = selected;
   let imported = [], disposed = false, playing = false, loading = false, request = 0, level = 0;
-  const catalog = () => [...christmasTracks, ...imported];
-  const describe = ({id, title, english, file}) => ({id, title, english, imported: Boolean(file)});
+  const catalog = () => [...preloadedTracks, ...christmasTracks, ...imported];
+  const describe = ({id, title, english, artist, file, recording}) =>
+    ({id, title, english, artist, imported: Boolean(file), preloaded: Boolean(recording)});
   const send = () => notify({...describe(track), playing, loading});
   const sendLibrary = () => {
     if (!disposed) onLibraryChange(imported.map(describe));
@@ -158,7 +161,7 @@ export function createMusic(notify, onError = () => {}, onLibraryChange = () => 
       if (!song) return;
       if (!song.temporary) await deleteMusicTrack(id);
       imported = imported.filter(song => song.id !== id);
-      if (selected.id === id) selected = christmasTracks[0];
+      if (selected.id === id) selected = initialLocalTrack;
       if (track.id === id) {
         pause();
         media.removeAttribute('src');

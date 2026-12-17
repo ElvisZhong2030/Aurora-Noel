@@ -1,7 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createStage} from './stage.js';
 import {createMusic} from './audio.js';
-import {christmasTracks,defaultPlaylist} from './music-tracks.js';
+import {christmasTracks} from './music-tracks.js';
+import {initialLocalTrack,playlist} from './preloaded-music.js';
 import {startHands} from './hands.js';
 import {defaults} from './tree.js';
 import {Icon} from './Icons.jsx';
@@ -48,8 +49,8 @@ export default function App(){
   const wishGifts = useRef(null);
   const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),compass=useRef(),upload=useRef(),musicInput=useRef(),camSession=useRef(),timer=useRef();
   const [mode,setMode]=useState('tree'),[cfg,setCfg]=useState(defaults),[panel,setPanel]=useState(''),[rows,setRows]=useState([]),[notice,setNotice]=useState(''),[fatal,setFatal]=useState(''),[busy,setBusy]=useState(false);
-  const [track,setTrack]=useState({...christmasTracks[0],playing:false,loading:false}),[address,setAddress]=useState('');
-  const [onlineTrack,setOnlineTrack]=useState(defaultPlaylist[0]),[onlinePlayerOpen,setOnlinePlayerOpen]=useState(false);
+  const [track,setTrack]=useState({...initialLocalTrack,playing:false,loading:false}),[address,setAddress]=useState('');
+  const [onlineTrack,setOnlineTrack]=useState(playlist[0].recording?null:playlist[0]),[onlinePlayerOpen,setOnlinePlayerOpen]=useState(false);
   const [importedMusic,setImportedMusic]=useState([]),[importing,setImporting]=useState(false);
   const [cam,setCam]=useState('off'),[status,setStatus]=useState('摄像头未启用'),[fold,setFold]=useState(false),[ready,setReady]=useState(false);
   const msg=s=>{setNotice(s);clearTimeout(timer.current);timer.current=setTimeout(()=>setNotice(''),4800);};
@@ -101,10 +102,14 @@ export default function App(){
     if(onlinePlayerOpen)setOnlinePlayerOpen(false);
     else openOnlineSong(onlineTrack);
   }
+  function chooseDefaultSong(song){
+    if(song.recording)useLocalAudio('choose',song.id);
+    else openOnlineSong(song);
+  }
   function nextSong(){
-    if(!onlineTrack){audioAction('next');return;}
-    const index=defaultPlaylist.indexOf(onlineTrack);
-    openOnlineSong(defaultPlaylist[(index+1)%defaultPlaylist.length]);
+    const index=playlist.findIndex(song=>song.id===(onlineTrack??track).id);
+    if(index===-1){audioAction('next');return;}
+    chooseDefaultSong(playlist[(index+1)%playlist.length]);
   }
   async function importMusic(event){
     const files=Array.from(event.currentTarget.files);
@@ -169,9 +174,9 @@ export default function App(){
           </button>
         </div>
         <ul className="music-tracks" aria-label="默认歌单">
-          {defaultPlaylist.map(song=><li key={song.id}>
-            <button type="button" className="music-track" aria-current={onlineTrack?.id===song.id?'true':undefined} onClick={()=>openOnlineSong(song)}>
-              <span className="music-track-icon"><Icon name="play" size={15}/></span>
+          {playlist.map(song=><li key={song.id}>
+            <button type="button" className="music-track" aria-current={displayedTrack.id===song.id?'true':undefined} onClick={()=>chooseDefaultSong(song)}>
+              <span className="music-track-icon"><Icon name={!onlineTrack&&audioActive&&track.id===song.id?'pause':'play'} size={15}/></span>
               <span className="music-track-name" lang="en"><strong>{song.title}</strong><small>{song.artist}</small></span>
             </button>
           </li>)}
@@ -205,7 +210,7 @@ export default function App(){
     <section className={'player '+(track.playing?'playing':'')} aria-label="音乐播放器">
       <button className="art-btn" title="音乐设置" aria-label="音乐设置" onClick={()=>togglePanel('music')}><Cover/></button>
       <button className="track-name" title="选择或导入音乐" onClick={()=>togglePanel('music')}>
-        <small><Icon name="headphones" size={12}/>{onlineTrack?'在线音乐':track.imported?'本机音频':track.id?'圣诞曲目':'音频直链'}</small>
+        <small><Icon name="headphones" size={12}/>{onlineTrack?'在线音乐':track.imported||track.preloaded||track.recording?'本机音频':track.id?'圣诞曲目':'音频直链'}</small>
         <strong>{displayedTrack.title}</strong>
         {(displayedTrack.artist||displayedTrack.english)&&<em>{displayedTrack.artist||displayedTrack.english}</em>}
       </button>

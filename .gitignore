@@ -3,5 +3,6 @@ dist/
 offline/
 public/hands/vision_*
 public/music/
+src/preloaded-music/
 .sites-runtime/
 

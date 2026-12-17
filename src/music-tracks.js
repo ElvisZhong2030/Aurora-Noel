@@ -3,18 +3,21 @@ export const defaultPlaylist = [
     id: '1777295881',
     title: 'All I Want for Christmas Is You',
     artist: 'Mariah Carey',
+    filename: 'all-i-want-for-christmas-is-you',
     album: 'merry-christmas-30th-anniversary-edition/1777295879',
   },
   {
     id: '1437587351',
     title: 'Last Christmas',
     artist: 'Wham!',
+    filename: 'last-christmas',
     album: 'a-very-special-christmas-essential/1437587154',
   },
   {
     id: '1444319982',
     title: 'Santa Tell Me',
     artist: 'Ariana Grande',
+    filename: 'santa-tell-me',
     album: 'santa-tell-me-single/1444319981',
   },
 ];
