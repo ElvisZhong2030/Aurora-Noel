@@ -123,6 +123,8 @@ assert.equal(down.filter((y, i) => giftMotion(530 + i * 33, 0, y).dropGift).leng
 
 const portrait = translatePalm(hand(1), 9 / 16);
 assert.equal(down.filter((y, i) => portrait(i * 42, 0, y * .48).dropGift).length, 1);
+const relaxedThumb = translatePalm(hand(.53));
+assert.equal(down.filter((y, i) => relaxedThumb(i * 33, 0, y).dropGift).length, 1);
 
 for (const pose of [scissors, like, hand(.2), hand(1, true)]) {
   const send = translatePalm(pose);

@@ -145,7 +145,8 @@ export function createGestureFilter() {
     const fistPose = curled && !thumbsUp && (indexTucked || ratio >= .60);
     const pinched = pinch.update(!fistPose && (pinch.active ? ratio < 0.60 : ratio <= 0.35), now);
     const fist = closed.update(fistPose && !pinched, now);
-    const openPose = straight >= 3 && extension.every(Boolean) && ratio > 0.60;
+    const extendedPalm = straight >= 3 && extension.every(Boolean);
+    const openPose = extendedPalm && ratio > 0.60;
     const palm = open.update(openPose, now);
     // Open palm starts the burst. Pinching and releasing a photo are independent.
     if (fist) spreading = false;
@@ -157,7 +158,9 @@ export function createGestureFilter() {
     const px = 1 - palmBases.reduce((sum, i) => sum + image[i].x, 0) / palmBases.length;
     const py = palmBases.reduce((sum, i) => sum + image[i].y, 0) / palmBases.length;
     const canSteer = !closingPinch && !fistPose && !fist && !thumbsUp;
-    const motion = trackPalmMotion(canSteer && openPose ? { x: px, y: py } : null, screenPalm, aspect, now);
+    // A moving palm can have a relaxed thumb while its four fingers stay extended.
+    const wavingPalm = canSteer && extendedPalm && ratio > .46;
+    const motion = trackPalmMotion(wavingPalm ? { x: px, y: py } : null, screenPalm, aspect, now);
     const steering = canSteer && !motion.blocksSteering;
     let turnRadians=0, tiltRadians=0;
     if(steering){
