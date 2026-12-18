@@ -138,14 +138,10 @@ export function createStage(canvas,music,onHeading,onGift){
     albumAngle=0;
   }
   return {album,beginEntrance,finishEntrance,resetView,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
-    if(!f.visible || entrance || (!f.steering && !f.sweeping)) stopHandTurn();
-    else if(f.sweepRadians){
-      stopHandTurn();
-      yaw.add(f.sweepRadians);
-    }else if(f.steering){
+    if(f.visible && f.steering && !entrance){
       yaw.add(f.turnRadians);
       pitch.add(f.tiltRadians);
-    }
+    }else stopHandTurn();
     handSpread=f.visible&&f.spreading;
     if(!f.visible){album.releaseHand();handVisible=false;return false;}
     handVisible=true;

@@ -93,21 +93,19 @@ function translatePalm(pose = hand(1), aspect = 4 / 3) {
 }
 
 for (const direction of [-1, 1]) {
-  for (const interval of [33, 67]) {
-    const send = translatePalm();
-    const frames = [0, .048, .099, .145, .19, .21, .21, .21, .21, .21, .21]
-      .map((x, i) => send(i * interval, direction * x, .004 * i));
-    const swipes = frames.filter(state => state.sweepRadians);
-    assert.equal(swipes.length, 1);
-    assert.equal(swipes[0].sweepRadians, direction * Math.PI / 12);
-    assert.ok(frames.slice(1, 5).every(state => !state.steering && !state.turnRadians && !state.tiltRadians));
-    assert.ok(frames.every(state => !state.dropGift));
-  }
+  const send = translatePalm();
+  const frames = [0, .048, .099, .145, .19, .21, .21]
+    .map((x, i) => send(i * 33, direction * x, 0));
+  assert.ok(frames.every(state => state.steering && !state.dropGift && state.tiltRadians === 0));
+  assert.ok(frames.slice(1, -1).every(state => Math.sign(state.turnRadians) === direction));
+  const turn = frames.reduce((sum, state) => sum + state.turnRadians, 0);
+  assert.ok(Math.abs(turn - direction * (.21 - .003) * 2 * Math.PI) < 1e-8);
+  assert.equal(frames.at(-1).turnRadians, 0);
 }
 
 const slowPalm = translatePalm();
 const slowMoves = [0, .007, .015, .025, .033, .041].map((x, i) => slowPalm(i * 33, x, x * .8));
-assert.ok(slowMoves.every(state => state.steering && !state.sweepRadians && !state.dropGift));
+assert.ok(slowMoves.every(state => state.steering && !state.dropGift));
 assert.ok(slowMoves.at(-1).turnRadians > 0 && slowMoves.at(-1).tiltRadians > 0);
 
 const giftMotion = translatePalm();
@@ -115,7 +113,6 @@ const down = [0, .065, .13, .19, .24, .29, .29, .29, .29, .29];
 const firstDrop = down.map((y, i) => giftMotion(i * 33, 0, y));
 assert.equal(firstDrop.filter(state => state.dropGift).length, 1);
 assert.ok(firstDrop.slice(1, 6).every(state => !state.steering && !state.turnRadians && !state.tiltRadians));
-assert.ok(firstDrop.every(state => !state.sweepRadians));
 for (const [time, y] of [[340, .21], [380, .13], [420, .06], [454, 0], [495, 0]]) {
   assert.equal(giftMotion(time, 0, y).dropGift, false);
 }
@@ -140,10 +137,10 @@ for (const trajectory of [
   const send = translatePalm();
   assert.ok(trajectory.every(([x, y], i) => {
     const state = send(i * 33, x, y);
-    return !state.sweepRadians && !state.dropGift;
+    return !state.dropGift;
   }));
 }
-console.log('Passed short mirrored sweeps, continuous slow steering, downward gift, rearming, and motion rejection.');
+console.log('Passed continuous steering at different speeds, downward gift, rearming, and motion rejection.');
 
 const spread = createGestureFilter(), opened = hand(1);
 spread(opened,opened,0);
