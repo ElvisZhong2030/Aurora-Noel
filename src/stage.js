@@ -48,7 +48,7 @@ export function createStage(canvas,music,onHeading,onGift){
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   let pressed=false,handSpread=false,floating=false,handVisible=false,albumAngle=0,elapsed=0,before=0,lastHeading=-10,slow=0,frames=0,frameId;
   const handOrbit=new T.Spherical(),cameraOffset=new T.Vector3();
-  const yaw=createTurnAxis(), pitch=createTurnAxis();
+  const yaw=createTurnAxis(32,52), pitch=createTurnAxis();
   function stopHandTurn(){yaw.stop();pitch.stop();}
   const active=new Set(),events=new AbortController(),opt={signal:events.signal};
   function aim(e){const rect=canvas.getBoundingClientRect();return album.aim((e.clientX-rect.left)/rect.width*2-1,1-(e.clientY-rect.top)/rect.height*2,e.pointerType==='touch'?'touch':'mouse');}

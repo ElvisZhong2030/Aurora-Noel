@@ -1,8 +1,10 @@
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const palmBases = [0, 5, 9, 13, 17];
-// A full turn fits inside the camera frame even with room for the hand at both edges.
-const radiansPerFrameWidth = 2 * Math.PI / .58;
+// Leave room for the fingers near either edge and limit a full pass to one turn.
+const palmLeft = .145;
+const palmRight = .855;
+const radiansPerFrameWidth = 2 * Math.PI / (palmRight - palmLeft);
 
 function hold(enterMs, exitMs, minEnterFrames = 1) {
   let active = false;
@@ -160,10 +162,13 @@ export function createGestureFilter() {
       if(!palmAnchor || now-lastSeen>250) palmAnchor={x:px,y:py};
       // Remove the dead zone from each displacement instead of sending it
       // back as a jump when the hand starts moving slowly.
-      const deadZone=.003;
-      const nextX=clamp(palmAnchor.x,px-deadZone,px+deadZone);
-      const nextY=clamp(palmAnchor.y,py-deadZone,py+deadZone);
-      turnRadians=(nextX-palmAnchor.x)*radiansPerFrameWidth;
+      const horizontalDeadZone=.004;
+      const verticalDeadZone=.003;
+      const nextX=clamp(palmAnchor.x,px-horizontalDeadZone,px+horizontalDeadZone);
+      const nextY=clamp(palmAnchor.y,py-verticalDeadZone,py+verticalDeadZone);
+      const previousTurnX=clamp(palmAnchor.x,palmLeft,palmRight);
+      const nextTurnX=clamp(nextX,palmLeft,palmRight);
+      turnRadians=(nextTurnX-previousTurnX)*radiansPerFrameWidth;
       tiltRadians=(nextY-palmAnchor.y)*Math.PI;
       palmAnchor.x=nextX;
       palmAnchor.y=nextY;
