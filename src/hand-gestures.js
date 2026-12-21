@@ -1,6 +1,8 @@
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 const palmBases = [0, 5, 9, 13, 17];
+// A full turn fits inside the camera frame even with room for the hand at both edges.
+const radiansPerFrameWidth = 2 * Math.PI / .58;
 
 function hold(enterMs, exitMs, minEnterFrames = 1) {
   let active = false;
@@ -161,7 +163,7 @@ export function createGestureFilter() {
       const deadZone=.003;
       const nextX=clamp(palmAnchor.x,px-deadZone,px+deadZone);
       const nextY=clamp(palmAnchor.y,py-deadZone,py+deadZone);
-      turnRadians=(nextX-palmAnchor.x)*2*Math.PI;
+      turnRadians=(nextX-palmAnchor.x)*radiansPerFrameWidth;
       tiltRadians=(nextY-palmAnchor.y)*Math.PI;
       palmAnchor.x=nextX;
       palmAnchor.y=nextY;

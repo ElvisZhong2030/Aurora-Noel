@@ -92,6 +92,7 @@ function translatePalm(pose = hand(1), aspect = 4 / 3) {
   };
 }
 
+const radiansPerFrameWidth = 2 * Math.PI / .58;
 for (const direction of [-1, 1]) {
   const send = translatePalm();
   const frames = [0, .048, .099, .145, .19, .21, .21]
@@ -99,8 +100,24 @@ for (const direction of [-1, 1]) {
   assert.ok(frames.every(state => state.steering && !state.dropGift && state.tiltRadians === 0));
   assert.ok(frames.slice(1, -1).every(state => Math.sign(state.turnRadians) === direction));
   const turn = frames.reduce((sum, state) => sum + state.turnRadians, 0);
-  assert.ok(Math.abs(turn - direction * (.21 - .003) * 2 * Math.PI) < 1e-8);
+  assert.ok(Math.abs(turn - direction * (.21 - .003) * radiansPerFrameWidth) < 1e-8);
   assert.equal(frames.at(-1).turnRadians, 0);
+}
+
+for (const [interval, intervals] of [[33, 18], [67, 9]]) {
+  const send = translatePalm(hand(.53));
+  const yaw = createTurnAxis();
+  let angle = 0;
+  for (let i = 0; i <= intervals; i++) {
+    const offset = -.30 + (.60 * i) / intervals;
+    const state = send(i * interval, offset, 0);
+    assert.ok(state.steering && !state.dropGift && state.tiltRadians === 0);
+    yaw.add(state.turnRadians);
+    angle += yaw.advance(interval / 1000);
+  }
+  for (let i = 0; i < 12; i++) angle += yaw.advance(1 / 60);
+  assert.ok(angle >= 2 * Math.PI, 'a palm moving through 60% of the frame should complete a full turn');
+  assert.ok(angle < 2 * Math.PI * 1.05, 'a full pass stays close to one turn');
 }
 
 const slowPalm = translatePalm();
@@ -176,9 +193,9 @@ function sweep(offset, time, pose=indexOnly) {
 }
 assert.equal(sweep(0,0).steering,true);
 assert.equal(sweep(.001,16).turnRadians,0);
-assert.ok(Math.abs(sweep(.25,32).turnRadians+(.25-.003)*2*Math.PI)<1e-8);
+assert.ok(Math.abs(sweep(.25,32).turnRadians+(.25-.003)*radiansPerFrameWidth)<1e-8);
 assert.equal(sweep(.25,48).turnRadians,0);
-assert.ok(Math.abs(sweep(.125,64).turnRadians-(.125-.006)*2*Math.PI)<1e-8);
+assert.ok(Math.abs(sweep(.125,64).turnRadians-(.125-.006)*radiansPerFrameWidth)<1e-8);
 steering(null,null,75);
 assert.equal(sweep(-.1,90).turnRadians,0);
 assert.equal(sweep(.2,500).turnRadians,0);
