@@ -20,6 +20,11 @@ export const defaultPlaylist = [
     filename: 'santa-tell-me',
     album: 'santa-tell-me-single/1444319981',
   },
+  {
+    id: 'we-wish-you-a-merry-christmas',
+    title: 'We Wish You a Merry Christmas',
+    filename: 'we-wish-you-a-merry-christmas',
+  },
 ];
 
 export const christmasTracks = [

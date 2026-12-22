@@ -1,9 +1,7 @@
 import {christmasTracks} from './music-tracks.js';
 import {initialLocalTrack, preloadedTracks} from './preloaded-music.js';
-import {canPlayFile, deleteMusicTrack, readMusicLibrary, saveMusicTracks} from './music-library.js';
 
 function localAudio(track) {
-  if (track.file) return URL.createObjectURL(track.file);
   const embedded = track.recording ? null : document.getElementById('music-' + track.id);
   if (!track.recording && !embedded) return new URL('./music/' + track.id + '.wav', document.baseURI).href;
   const data = track.recording ? track.recording.slice(track.recording.indexOf(',') + 1) : embedded.textContent;
@@ -14,21 +12,14 @@ function localAudio(track) {
   return URL.createObjectURL(new Blob([bytes], {type}));
 }
 
-export function createMusic(notify, onError = () => {}, onLibraryChange = () => {}) {
+export function createMusic(notify, onError = () => {}) {
   let ctx, analyser, freq, media, objectUrl;
   let selected = initialLocalTrack, track = selected;
-  let imported = [], disposed = false, playing = false, loading = false, request = 0, level = 0;
-  const catalog = () => [...preloadedTracks, ...christmasTracks, ...imported];
-  const describe = ({id, title, english, artist, file, recording}) =>
-    ({id, title, english, artist, imported: Boolean(file), preloaded: Boolean(recording)});
+  let playing = false, loading = false, request = 0, level = 0;
+  const catalog = [...preloadedTracks, ...christmasTracks];
+  const describe = ({id, title, english, artist, recording}) =>
+    ({id, title, english, artist, preloaded: Boolean(recording)});
   const send = () => notify({...describe(track), playing, loading});
-  const sendLibrary = () => {
-    if (!disposed) onLibraryChange(imported.map(describe));
-  };
-  const restore = readMusicLibrary().then(tracks => {
-    imported = tracks.sort((a, b) => a.added - b.added);
-    sendLibrary();
-  }).catch(() => {});
 
   function init() {
     if (ctx) return;
@@ -130,48 +121,10 @@ export function createMusic(notify, onError = () => {}, onLibraryChange = () => 
       }
     },
     async choose(id) {
-      const next = catalog().find(song => song.id === id);
+      const next = catalog.find(song => song.id === id);
       if (!next) return;
       if (track.id === id && (playing || loading)) return this.toggle();
       return select(next);
-    },
-    next() {
-      const songs = catalog();
-      return select(songs[(songs.indexOf(selected) + 1) % songs.length]);
-    },
-    async importFiles(files) {
-      const supported = await Promise.all(files.map(canPlayFile));
-      const added = Date.now();
-      const tracks = files.flatMap((file, index) => supported[index] ? [{
-        id: 'import-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join(''),
-        title: file.name.replace(/\.[^.]+$/, '') || file.name,
-        english: '',
-        file,
-        added: added + index / 1000,
-      }] : []);
-      await restore;
-      if (disposed || !tracks.length) return {count: 0, skipped: files.length};
-      const saved = await saveMusicTracks(tracks).then(() => true, () => false);
-      imported = [...imported, ...tracks.map(song => ({...song, temporary: !saved}))];
-      sendLibrary();
-      return {count: tracks.length, skipped: files.length - tracks.length, saved};
-    },
-    async removeImport(id) {
-      const song = imported.find(entry => entry.id === id);
-      if (!song) return;
-      if (!song.temporary) await deleteMusicTrack(id);
-      imported = imported.filter(song => song.id !== id);
-      if (selected.id === id) selected = initialLocalTrack;
-      if (track.id === id) {
-        pause();
-        media.removeAttribute('src');
-        media.load();
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
-        objectUrl = null;
-        track = selected;
-        send();
-      }
-      sendLibrary();
     },
     async url(value) {
       const link = new URL(value);
@@ -196,7 +149,6 @@ export function createMusic(notify, onError = () => {}, onLibraryChange = () => 
       return level;
     },
     dispose() {
-      disposed = true;
       request++;
       if (!media) return;
       media.onerror = null;

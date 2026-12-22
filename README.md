@@ -6,7 +6,7 @@
 
 ## 运行
 
-- **离线体验**　用桌面 Chrome 或 Edge 双击交付的独立 `index.html`。本地模型、WASM、程序化场景和两首合成曲目都在文件内。在右下角启用摄像头并允许访问。
+- **离线体验**　用桌面 Chrome 或 Edge 双击交付的独立 `index.html`。本地模型、WASM、程序化场景和预装曲目都在文件内。在右下角启用摄像头并允许访问。
 - **Netlify**　解压部署包，将直接含有 `index.html`、`assets`、`hands` 和 `licenses` 的目录上传至 Netlify 的手动部署入口。
 - **低配模式**　在页面地址末尾添加 `?lite`。该模式降低渲染分辨率、雪山细分、雪量和 Bloom 分辨率。
 
@@ -38,9 +38,9 @@ npm run build
 
 相册初次使用时会显示八幅原版冬夜卡片。相册支持多选或拖入 JPG、PNG、WEBP。浏览器通过 IndexedDB 保存照片原件。鼠标悬停或手势捏合时，相框向镜头靠近，同时在 0.76 秒内绕竖轴转一整圈，最后正面停稳。移开鼠标或松开捏合即可归位。触屏轻点相框可定住照片，再点一次相框或空白处即可收回。系统开启减少动态效果时会跳过翻转。照片按浏览器和页面来源分别保存，移动离线文件或清理浏览器数据可能影响访问。
 
-「控制面板 → 音乐」的默认歌单包含 All I Want for Christmas Is You、Last Christmas 和 Santa Tell Me，使用 Apple Music 在线播放器。未登录时可试听，完整播放由 Apple Music 的账户和地区可用性决定。「离线与导入曲目」收录原有器乐曲，也可以用「导入音乐」添加本机的 MP3、M4A、WAV 等浏览器可播放的音频。导入文件保存在当前浏览器中。填写允许跨域读取的音频直链也可播放，连接失败后会切回最近选择的本地曲目。
+「控制面板 → 音乐」的默认歌单依次收录 All I Want for Christmas Is You、Last Christmas、Santa Tell Me 和 We Wish You a Merry Christmas。预装版内置四首录音，可以离线切歌。填写允许跨域读取的音频直链也可播放，连接失败后会切回最近选择的本地曲目。
 
-制作预装版时，将已有的音频放在 `src/preloaded-music/`，文件名分别使用 `all-i-want-for-christmas-is-you`、`last-christmas` 和 `santa-tell-me`，后缀为 `.mp3`、`.m4a` 或 `.wav`。运行 `npm run build` 后，这些曲目会以内置音频出现在默认歌单，并随离线 HTML 和网站构建产物一起生成。
+制作预装版时，将音频放在 `src/preloaded-music/`，文件名依次使用 `all-i-want-for-christmas-is-you`、`last-christmas`、`santa-tell-me`、`we-wish-you-a-merry-christmas`，后缀为 `.mp3`、`.m4a` 或 `.wav`。运行 `npm run build` 后，这些录音会随离线 HTML 和网站构建产物一起生成。缺少预装音频时，前三首可用 Apple Music 播放，第四首在提供音频后显示。
 
 启用摄像头后，左右移动手掌可一起转动树身和相框，上下缓移可调整俯仰视角。拇指与食指捏合会选中当前画面中离镜头最近的相框，松开后归位。张掌绽放粒子，握拳收回，绽放时也可以选照片。捏合使用拇指和食指距离除以掌宽，进入和退出阈值分别为 0.35 和 0.60，确认与释放均需 60 ms。握拳持续 120 ms 且至少 3 帧后确认。预览可收起，关闭摄像头会释放媒体轨道。视频帧在本地推理，优先使用 Worker。
 
