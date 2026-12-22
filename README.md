@@ -38,7 +38,7 @@ npm run build
 
 相册初次使用时会显示八幅原版冬夜卡片。相册支持多选或拖入 JPG、PNG、WEBP。浏览器通过 IndexedDB 保存照片原件。鼠标悬停或手势捏合时，相框向镜头靠近，同时在 0.76 秒内绕竖轴转一整圈，最后正面停稳。移开鼠标或松开捏合即可归位。触屏轻点相框可定住照片，再点一次相框或空白处即可收回。系统开启减少动态效果时会跳过翻转。照片按浏览器和页面来源分别保存，移动离线文件或清理浏览器数据可能影响访问。
 
-「控制面板 → 音乐」的默认歌单依次收录 All I Want for Christmas Is You、Last Christmas、Santa Tell Me 和 We Wish You a Merry Christmas。预装版内置四首录音，可以离线切歌。填写允许跨域读取的音频直链也可播放，连接失败后会切回最近选择的本地曲目。
+「控制面板 → 音乐」的默认歌单依次收录 All I Want for Christmas Is You、Last Christmas、Santa Tell Me 和 We Wish You a Merry Christmas。预装版内置四首录音，可以离线切歌。展开「导入音频文件」，点击文件框或拖入一个 MP3、M4A、AAC、WAV、OGG、OPUS 或 FLAC 文件即可在当前页面播放。实际格式支持取决于浏览器。
 
 制作预装版时，将音频放在 `src/preloaded-music/`，文件名依次使用 `all-i-want-for-christmas-is-you`、`last-christmas`、`santa-tell-me`、`we-wish-you-a-merry-christmas`，后缀为 `.mp3`、`.m4a` 或 `.wav`。运行 `npm run build` 后，这些录音会随离线 HTML 和网站构建产物一起生成。缺少预装音频时，前三首可用 Apple Music 播放，第四首在提供音频后显示。
 

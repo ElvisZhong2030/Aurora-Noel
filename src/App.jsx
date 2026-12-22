@@ -14,6 +14,8 @@ import {WishGifts} from './WishGifts.jsx';
 const bearings = ['N','NE','E','SE','S','SW','W','NW'];
 const scenes=[['tree','tree','圣诞树'],['float','spark','星光漂浮']];
 const panelPages=[['guide','操作指南'],['scene','布置'],['album','相册'],['music','音乐'],['settings','设置']];
+const audioFormats=['MP3','M4A','AAC','WAV','OGG','OPUS','FLAC'];
+const audioAccept=audioFormats.map(format=>'.'+format.toLowerCase()).join(',');
 const guideTopics=[
   {
     title:'旋转与缩放', icon:'orbit',
@@ -47,9 +49,9 @@ export default function App(){
   const [opening,setOpening]=useState(true);
   const [booklet,setBooklet]=useState(null);
   const wishGifts = useRef(null);
-  const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),compass=useRef(),upload=useRef(),camSession=useRef(),timer=useRef();
+  const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),compass=useRef(),upload=useRef(),audioUpload=useRef(),camSession=useRef(),timer=useRef();
   const [mode,setMode]=useState('tree'),[cfg,setCfg]=useState(defaults),[panel,setPanel]=useState(''),[rows,setRows]=useState([]),[notice,setNotice]=useState(''),[fatal,setFatal]=useState(''),[busy,setBusy]=useState(false);
-  const [track,setTrack]=useState({...initialLocalTrack,playing:false,loading:false}),[address,setAddress]=useState('');
+  const [track,setTrack]=useState({...initialLocalTrack,playing:false,loading:false}),[audioDragging,setAudioDragging]=useState(false);
   const [onlineTrack,setOnlineTrack]=useState(playlist[0].recording?null:playlist[0]),[onlinePlayerOpen,setOnlinePlayerOpen]=useState(false);
   const [cam,setCam]=useState('off'),[status,setStatus]=useState('摄像头未启用'),[fold,setFold]=useState(false),[ready,setReady]=useState(false);
   const msg=s=>{setNotice(s);clearTimeout(timer.current);timer.current=setTimeout(()=>setNotice(''),4800);};
@@ -109,17 +111,13 @@ export default function App(){
     const index=playlist.findIndex(song=>song.id===(onlineTrack??track).id);
     chooseDefaultSong(playlist[(index+1)%playlist.length]);
   }
-  async function playAddress(event){
-    event.preventDefault();
-    try {
-      const link=new URL(address);
-      if(!['http:','https:'].includes(link.protocol))throw new Error('请输入 HTTP 或 HTTPS 音频地址');
-      setOnlinePlayerOpen(false);
-      setOnlineTrack(null);
-      const result=await sound.current?.url(address);
-      if(result===true)msg('已连接外链音乐');
-      if(result===false)msg('连接失败，已切回本地曲目');
-    } catch(error) { msg(error.message); }
+  function importAudio(files){
+    if(!files.length)return;
+    if(files.length>1){msg('请一次选择一个音频文件。');return;}
+    const file=files[0];
+    const format=file.name.match(/\.([^.]+)$/)?.[1].toUpperCase();
+    if(!file.size||!audioFormats.includes(format)){msg('请选择下方所列格式的有效音频文件。');return;}
+    useLocalAudio('importFile',file);
   }
   const audioActive=track.playing||track.loading;
   const displayedTrack=onlineTrack??track;
@@ -160,11 +158,32 @@ export default function App(){
             </button>
           </li>)}
         </ul>
-        <form className="music-link-form" onSubmit={playAddress}>
-          <label className="field-label" htmlFor="url">外链音频地址</label>
-          <input id="url" type="url" required placeholder="https://…" value={address} onChange={e=>setAddress(e.target.value)}/>
-          <button className="confirm">连接并播放</button>
-        </form>
+        <details className="audio-file-import">
+          <summary>导入音频文件</summary>
+          <input ref={audioUpload} type="file" aria-label="音频文件" accept={audioAccept} hidden onChange={e=>{
+            importAudio(e.currentTarget.files);
+            e.currentTarget.value='';
+          }}/>
+          <button type="button" className={'drop'+(audioDragging?' is-dragging':'')}
+            aria-describedby="audio-file-types" onClick={()=>audioUpload.current.click()}
+            onDragOver={e=>{
+              e.preventDefault();
+              if(e.dataTransfer.types.includes('Files')){
+                e.dataTransfer.dropEffect='copy';
+                setAudioDragging(true);
+              }
+            }}
+            onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget))setAudioDragging(false);}}
+            onDrop={e=>{
+              e.preventDefault();
+              setAudioDragging(false);
+              importAudio(e.dataTransfer.files);
+            }}>
+            <Icon name="upload"/>
+            <strong>点击选择或拖入音频文件</strong>
+          </button>
+          <small id="audio-file-types">支持 {audioFormats.join(' / ')}</small>
+        </details>
       </>}
       {panel==='settings'&&<><p>恢复默认配色、粒子和装饰数量，并回到圣诞树的初始视角。</p><button className="confirm" disabled={!ready} onClick={resetScene}>重置场景</button></>}
       </div>
@@ -172,7 +191,7 @@ export default function App(){
     <section className={'player '+(track.playing?'playing':'')} aria-label="音乐播放器">
       <button className="art-btn" title="音乐设置" aria-label="音乐设置" onClick={()=>togglePanel('music')}><Cover/></button>
       <button className="track-name" title="选择音乐" onClick={()=>togglePanel('music')}>
-        <small><Icon name="headphones" size={12}/>{onlineTrack?'在线音乐':track.preloaded||track.recording?'本机音频':track.id?'圣诞曲目':'音频直链'}</small>
+        <small><Icon name="headphones" size={12}/>{onlineTrack?'在线音乐':track.preloaded||track.recording||track.imported?'本机音频':'圣诞曲目'}</small>
         <strong>{displayedTrack.title}</strong>
         {(displayedTrack.artist||displayedTrack.english)&&<em>{displayedTrack.artist||displayedTrack.english}</em>}
       </button>

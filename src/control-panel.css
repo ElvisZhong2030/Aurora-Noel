@@ -24,7 +24,11 @@
 .music-track-name{display:grid;flex:1;min-width:0;gap:2px;line-height:1.25}
 .music-track-name strong{font-size:13px;font-weight:550;overflow-wrap:anywhere}
 .music-track-name small{color:#b7c6c2;font-size:11px;overflow-wrap:anywhere}
-.music-link-form{margin-top:12px;border-top:1px solid var(--line)}
+.audio-file-import{margin-top:12px;border-top:1px solid var(--line)}
+.audio-file-import summary{padding:10px 0;color:#ddc69c;font-size:13px;cursor:pointer}
+.audio-file-import .drop.is-dragging{border-color:var(--gold);background:#253938}
+.audio-file-import .drop>*{pointer-events:none}
+.audio-file-import small{display:block;margin:6px 0 0;color:#b7c6c2;font-size:11px;line-height:1.5}
 .track-name strong{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .online-music-player{
   position:absolute;right:var(--edge);bottom:230px;z-index:4;

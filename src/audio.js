@@ -17,8 +17,8 @@ export function createMusic(notify, onError = () => {}) {
   let selected = initialLocalTrack, track = selected;
   let playing = false, loading = false, request = 0, level = 0;
   const catalog = [...preloadedTracks, ...christmasTracks];
-  const describe = ({id, title, english, artist, recording}) =>
-    ({id, title, english, artist, preloaded: Boolean(recording)});
+  const describe = ({id, title, english, artist, recording, imported}) =>
+    ({id, title, english, artist, imported, preloaded: Boolean(recording)});
   const send = () => notify({...describe(track), playing, loading});
 
   function init() {
@@ -38,7 +38,8 @@ export function createMusic(notify, onError = () => {}) {
     analyser.connect(ctx.destination);
     media.onerror = () => {
       if (!playing || !media.error) return;
-      if (!track.id) {
+      if (track.imported) {
+        onError(new Error('导入的音频播放中断，已切回歌单。'));
         select(selected).catch(onError);
       } else {
         playing = false;
@@ -66,7 +67,7 @@ export function createMusic(notify, onError = () => {}) {
       const started = Promise.all([ctx.resume(), media.play()]);
       if (timeoutMs) {
         const timeout = new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error('连接超时')), timeoutMs);
+          timer = setTimeout(() => reject(new Error('音频加载超时')), timeoutMs);
         });
         await Promise.race([started, timeout]);
       } else {
@@ -113,7 +114,7 @@ export function createMusic(notify, onError = () => {}) {
         send();
         return;
       }
-      if (track.id) return select(selected);
+      if (!track.imported) return select(selected);
       try {
         return await play(8500);
       } catch {
@@ -126,15 +127,18 @@ export function createMusic(notify, onError = () => {}) {
       if (track.id === id && (playing || loading)) return this.toggle();
       return select(next);
     },
-    async url(value) {
-      const link = new URL(value);
-      if (!['http:', 'https:'].includes(link.protocol)) throw new Error('请输入 HTTP 或 HTTPS 音频地址');
+    async importFile(file) {
       init();
-      load({id: null, title: '外链音乐', english: link.hostname}, link.href);
+      const resume = playing || loading;
+      const title = file.name.replace(/\.[^.]+$/, '') || file.name;
+      load({id: null, title, imported: true}, URL.createObjectURL(file));
       try {
         return await play(8500);
       } catch {
-        return (await select(selected)) ? false : null;
+        load(selected, localAudio(selected));
+        send();
+        if (resume) await play().catch(onError);
+        throw new Error('无法播放此音频，请换一个可播放的文件。');
       }
     },
     sample() {
