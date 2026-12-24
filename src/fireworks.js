@@ -4,7 +4,9 @@ import {isChristmasDay} from './christmas-date.js';
 const duration = 4.85;
 const riseTime = 1.32;
 const christmasRhythm = [.75, 1.52, 1.12, .68, 1.53, 1.08];
-const palette = [0xff3936, 0xff5c49, 0xff3051, 0xff733d].map(color => new Color(color));
+const palette = [
+  0xff3936, 0x59caff, 0xffc43d, 0xb56aff, 0x38eb99, 0xff579d, 0xff733d,
+].map(color => new Color(color));
 
 const vertexShader = `
   uniform vec2 center;
@@ -57,7 +59,9 @@ const vertexShader = `
         float shimmer=.91+.09*sin(seed*92.+age*22.);
         vAlpha=smoothstep(.01,.17,age)*fade*shimmer*(.36+.64*head)*pow(1.-trail,1.4);
         size=2.7+1.8*heat+head*2.5;
-        vLight=mix(vec3(1.,.42+.32*heat,.13+.27*heat),tint,head*.94);
+        // Carry the shell color along each arc, cooling to gold at the tail.
+        float colorWeight=mix(.08,.92,1.-smoothstep(.12,.86,trail));
+        vLight=mix(vec3(1.,.42+.32*heat,.13+.27*heat),tint,colorWeight);
         vLight+=vec3(.52,.42,.34)*exp(-age*5.);
       }
     }
