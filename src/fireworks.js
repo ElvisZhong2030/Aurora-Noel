@@ -25,6 +25,7 @@ const vertexShader = `
     float part=spark.z;
     float t=elapsed-trail;
     if(part>1.25 && part<1.5) t-=.13;
+    if(part>.5 && part<.9) t-=.065;
     vec2 point=center;
     float size=1.;
     vAlpha=0.;
@@ -54,6 +55,11 @@ const vertexShader = `
         size=(3.2+seed*2.4)*(1.-.35*smoothstep(.52,2.,age))*exp(-trail*3.);
         vWhite=.57*exp(-4.*age)+.12*seed;
         if(part>1.25) vWhite=.88;
+        if(part<.9){
+          vWhite=.64;
+          vAlpha*=.68+.32*cos(26.*age+seed*70.);
+          point.y-=radius*.09*age*age;
+        }
       }
     }
 
@@ -90,11 +96,12 @@ function createSparks(count, trails) {
   for (let i = 0; i < count; i++) {
     const angle = (i + (Math.random() - .5) * .9) * Math.PI * 2 / count;
     const seed = Math.random();
-    // A delayed champagne center opens inside the colored shell.
-    const inner = i % 4 === 0;
-    const speed = inner ? .22 + .32 * seed : .58 + .42 * Math.sqrt(seed);
+    // One shell with a colored crown, a glittering ring and a warm core.
+    const layer = i % 5;
+    const speed = layer === 0 ? .12 + .37*seed : layer === 1 ? .56 + .055*seed : .65 + .35*Math.sqrt(seed);
+    const part = layer === 0 ? 1.4 : layer === 1 ? .8 : 1;
     for (let trail = 0; trail < trails; trail++) {
-      add(Math.cos(angle) * speed, Math.sin(angle) * speed, trail * .21 / (trails-1), seed, inner ? 1.4 : 1);
+      add(Math.cos(angle) * speed, Math.sin(angle) * speed, trail * .21 / (trails-1), seed, part);
     }
   }
 
@@ -105,7 +112,7 @@ function createSparks(count, trails) {
 }
 
 export function createFireworks(scene, lite) {
-  const geometry = createSparks(lite ? 112 : 208, lite ? 5 : 9);
+  const geometry = createSparks(lite ? 175 : 350, lite ? 6 : 11);
   const aspect = {value: 1};
   const pixels = {value: 1};
   const slots = Array.from({length: lite ? 7 : 10}, () => {
@@ -130,7 +137,7 @@ export function createFireworks(scene, lite) {
   let nextLaunchIn = 0;
 
   let rhythm = 0;
-  function fire(delay = 0) {
+  function fire() {
     const points = slots.find(slot => !slot.visible);
     if (!points) return false;
     const uniforms = points.material.uniforms;
@@ -140,7 +147,7 @@ export function createFireworks(scene, lite) {
     uniforms.center.value.set(side + (Math.random() - .5) * .10, .93 - .24*scale + Math.random()*.05);
     uniforms.rotation.value = Math.random() * Math.PI * 2;
     uniforms.tint.value = palette[launches++ % palette.length];
-    uniforms.elapsed.value = -delay;
+    uniforms.elapsed.value = 0;
     points.visible = true;
     return true;
   }
@@ -150,12 +157,7 @@ export function createFireworks(scene, lite) {
       aspect.value = width / height;
       pixels.value = dpr;
     },
-    launch() {
-      if (!fire()) return false;
-      fire(.26);
-      if (!lite) fire(.64);
-      return true;
-    },
+    launch: fire,
     update(dt, now = Date.now()) {
       for (const points of slots) {
         if (!points.visible) continue;

@@ -1,8 +1,8 @@
 .tools>button{border:1px solid #b4aa805e;border-radius:20px;padding:8px 15px;background:#0c1e24e3;gap:8px}
-.firework-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 9px;border-radius:6px;color:var(--gold);font-size:13px;white-space:nowrap}
-.firework-button:hover{background:#c7ac7422}
+.tools>.firework-button{justify-content:center;color:var(--gold);white-space:nowrap}
+.tools>.firework-button:hover{background:#293839;border-color:var(--gold)}
 .firework-button:disabled{opacity:.45}
-@media(max-width:700px){.firework-button{width:34px;padding:0}.firework-button span{display:none}}
+@media(max-width:410px){.tools>.firework-button{padding:8px;width:36px}.firework-button span{display:none}}
 .drawer{display:flex;flex-direction:column;width:min(334px,calc(100vw - 2 * var(--edge)));padding:0;overflow:hidden;border-color:#bfb28b59;background:linear-gradient(145deg,#1b2c2eee,#0a171ff2);box-shadow:0 12px 34px #02090d70}
 .drawer-head{flex:none;padding:13px 16px 9px;border:0;margin:0}
 .drawer-head h2,.guide-group h3{display:flex;align-items:center;gap:8px}
