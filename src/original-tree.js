@@ -117,7 +117,6 @@ const Hx = `
     float s=seed*6.283185;
     vec3 target=position+drift;
     target.xz*=burstWidth;
-    if(forming==0.) target.y=mix(target.y, ${burstCenterY}+(target.y-${burstCenterY})*${burstHeight}, spread);
     float expansion=mix(floating*.76,1.,spread);
     vec3 p=mix(position,target,expansion);
     p+=expansion*vec3(sin(time*.61+s)*.61,cos(time*.48+s)*.56,sin(time*.54+s)*.62);

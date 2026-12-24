@@ -9,7 +9,8 @@ import {createAlbum} from './album.js';
 import {createTurnAxis} from './hand-rotation.js';
 import {defaultWeather, weatherPresets} from './weather.js';
 import {createFireworks} from './fireworks.js';
-import {SceneGlow} from './scene-glow.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 
 export function createStage(canvas,music,onHeading,onGift){
   const lite=new URLSearchParams(location.search).has('lite');
@@ -42,9 +43,9 @@ export function createStage(canvas,music,onHeading,onGift){
   }
   scene.fog=new T.Fog('#142b3b',37*treeScale,72*treeScale);
   const composer=new EffectComposer(renderer);composer.addPass(new WinterPass(backdrop,scene,camera));
-  const glow=new SceneGlow(lite), output=new OutputPass();
-  composer.addPass(glow);
-  composer.addPass(output);
+  const bloom=new UnrealBloomPass(new T.Vector2(600,400),.31,.49,.59);composer.addPass(bloom);
+  const vignette=new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 uvv;void main(){uvv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D tDiffuse;varying vec2 uvv;void main(){vec4 c=texture2D(tDiffuse,uvv);float v=smoothstep(.2,.76,length(uvv-.5));gl_FragColor=vec4(c.rgb*(1.-.32*v),1.);}`});
+  composer.addPass(vignette);composer.addPass(new OutputPass());
   let dpr=Math.min(devicePixelRatio,lite?1:1.45);
   let previousWidth=0,previousHeight=0,previousDpr=0;
   function resize(){
@@ -62,6 +63,7 @@ export function createStage(canvas,music,onHeading,onGift){
     fireworks.resize(w,h,dpr);
     renderer.setDrawingBufferSize(w,h,dpr);
     composer.setSize(Math.floor(w*dpr),Math.floor(h*dpr));
+    if(lite)bloom.setSize(w*dpr*.55,h*dpr*.55);
     previousWidth=w;previousHeight=h;previousDpr=dpr;
   }
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
@@ -172,5 +174,5 @@ export function createStage(canvas,music,onHeading,onGift){
     album.releaseHand();
     return false;
   },dispose(){cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();fireworks.dispose();backdrop.dispose();env.dispose();
-    scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});glow.dispose();output.dispose();composer.dispose();renderer.dispose();}};
+    scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});bloom.dispose();vignette.dispose();composer.passes.at(-1).dispose();composer.dispose();renderer.dispose();}};
 }
