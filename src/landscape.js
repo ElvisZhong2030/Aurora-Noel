@@ -95,8 +95,8 @@ const Yl = `
     float horizonDistance=(p.y-mix(.31,.42,mobile))*4.8;
     float horizonFog=exp(-horizonDistance*horizonDistance);
     c=mix(c,vec3(.24,.34,.40),horizonFog*mist*.63);
-    float grain=hash(gl_FragCoord.xy+fract(time)*.001)-.5;
-    gl_FragColor=vec4(pow(max(c+grain*.013,0.),vec3(2.45)),1.);
+    float dither=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))-.5;
+    gl_FragColor=vec4(pow(max(c+dither*.007,0.),vec3(2.45)),1.);
     #include <colorspace_fragment>
   }
 `;

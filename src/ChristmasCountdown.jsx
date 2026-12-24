@@ -1,8 +1,9 @@
 import React, {useEffect, useState} from 'react';
+import {isChristmasDay} from './christmas-date.js';
 
 function remaining() {
   const now = new Date();
-  if (now.getMonth() === 11 && now.getDate() === 25) return null;
+  if (isChristmasDay(now)) return null;
   const year = now.getFullYear() + Number(now.getMonth() === 11 && now.getDate() > 25);
   const seconds = Math.ceil((new Date(year, 11, 25) - now) / 1000);
   return [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24,

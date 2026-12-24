@@ -1,7 +1,7 @@
 .has-prelude > :is(header,.hero,.tools,.camera-card,.player,footer){visibility:hidden}
 .prelude{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;margin:0;padding:0;overflow:hidden;background:transparent;color:#eee4ce}
 .prelude::backdrop{background:transparent}
-.letter-night{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,#142727a8,#06161df0 68%,#030b13);backdrop-filter:blur(13px);transition:opacity 1.15s .65s}
+.letter-night{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,#142727a8,#06161df0 68%,#030b13);transition:opacity 1.15s .65s}
 .letter-desk{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:clamp(22px,5vh,44px);perspective:1100px}
 .envelope{position:relative;isolation:isolate;display:block;width:min(68vw,390px,60vh);aspect-ratio:1.62;padding:0;border:1px solid #829184;border-radius:3px;background:linear-gradient(150deg,#213e3c,#112827);box-shadow:0 26px 52px #020a0dac,0 3px 8px #010a0b8a;transform:rotate(-4deg);transition:transform .6s}
 .envelope:hover,.envelope:focus-visible{transform:translateY(-3px) rotate(-2deg)}

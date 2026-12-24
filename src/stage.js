@@ -1,9 +1,7 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
-import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {makeTree,treeScale,treeOffset} from './tree.js';
 import {createBackdrop,WinterPass,createSnowfall} from './landscape.js';
@@ -11,6 +9,7 @@ import {createAlbum} from './album.js';
 import {createTurnAxis} from './hand-rotation.js';
 import {defaultWeather, weatherPresets} from './weather.js';
 import {createFireworks} from './fireworks.js';
+import {SceneGlow} from './scene-glow.js';
 
 export function createStage(canvas,music,onHeading,onGift){
   const lite=new URLSearchParams(location.search).has('lite');
@@ -43,21 +42,27 @@ export function createStage(canvas,music,onHeading,onGift){
   }
   scene.fog=new T.Fog('#142b3b',37*treeScale,72*treeScale);
   const composer=new EffectComposer(renderer);composer.addPass(new WinterPass(backdrop,scene,camera));
-  const bloom=new UnrealBloomPass(new T.Vector2(600,400),.31,.49,.59);composer.addPass(bloom);
-  const vignette=new ShaderPass({uniforms:{tDiffuse:{value:null}},vertexShader:`varying vec2 uvv;void main(){uvv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`uniform sampler2D tDiffuse;varying vec2 uvv;void main(){vec4 c=texture2D(tDiffuse,uvv);float v=smoothstep(.2,.76,length(uvv-.5));gl_FragColor=vec4(c.rgb*(1.-.32*v),1.);}`});
-  composer.addPass(vignette);composer.addPass(new OutputPass());
-  let dpr=Math.min(devicePixelRatio,lite?1:1.45),initialFraming=true;
+  const glow=new SceneGlow(lite), output=new OutputPass();
+  composer.addPass(glow);
+  composer.addPass(output);
+  let dpr=Math.min(devicePixelRatio,lite?1:1.45);
+  let previousWidth=0,previousHeight=0,previousDpr=0;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight,mobile=w<=700;
-    backdrop.resize(w,h);camera.aspect=w/h;camera.fov=40;
+    if(!w||!h)return;
+    const layoutChanged=w!==previousWidth||h!==previousHeight;
+    if(!layoutChanged&&dpr===previousDpr)return;
+    if(layoutChanged){
+      backdrop.resize(w,h);camera.aspect=w/h;camera.fov=40;
+      controls.position0.z=(mobile?Math.min(44,Math.max(40,19.7/camera.aspect)):29.5)*treeScale;
+      if(!previousWidth){camera.position.z=controls.position0.z;controls.update();}
+      const shift=mobile?0:w*.083;
+      camera.setViewOffset(w,h,-shift,mobile?h*.095:-h*.005,w,h);camera.updateProjectionMatrix();
+    }
     fireworks.resize(w,h,dpr);
-    controls.position0.z=(mobile?Math.min(44,Math.max(40,19.7/camera.aspect)):29.5)*treeScale;
-    if(initialFraming){camera.position.z=controls.position0.z;controls.update();initialFraming=false;}
-    const shift=mobile?0:w*.083;
-    camera.setViewOffset(w,h,-shift,mobile?h*.095:-h*.005,w,h);camera.updateProjectionMatrix();
-    renderer.setPixelRatio(dpr);renderer.setSize(w,h,false);composer.setPixelRatio(dpr);composer.setSize(w,h);
-    if(lite)bloom.setSize(w*dpr*.55,h*dpr*.55);
-
+    renderer.setDrawingBufferSize(w,h,dpr);
+    composer.setSize(Math.floor(w*dpr),Math.floor(h*dpr));
+    previousWidth=w;previousHeight=h;previousDpr=dpr;
   }
   const ro=new ResizeObserver(resize);ro.observe(canvas);resize();
   let pressed=false,handSpread=false,floating=false,handVisible=false,albumAngle=0,elapsed=0,before=0,lastHeading=-10,slow=0,frames=0,frameId;
@@ -167,5 +172,5 @@ export function createStage(canvas,music,onHeading,onGift){
     album.releaseHand();
     return false;
   },dispose(){cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();fireworks.dispose();backdrop.dispose();env.dispose();
-    scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});bloom.dispose();vignette.dispose();composer.passes.at(-1).dispose();composer.dispose();renderer.dispose();}};
+    scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});glow.dispose();output.dispose();composer.dispose();renderer.dispose();}};
 }

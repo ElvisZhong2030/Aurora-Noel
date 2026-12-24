@@ -131,7 +131,7 @@ export default function App(){
   const full=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();if(p)p.catch(()=>msg('此浏览器未开放全屏功能'));else msg('此浏览器未开放全屏功能');};
   return <main className={opening && !fatal ? 'has-prelude' : ''}>
     <canvas ref={canvas} className="world" aria-label="可旋转和缩放的三维极光圣诞树"/>
-    <div className="shade"/><div className="grain"/>
+    <div className="shade"/>
     <WishGifts ref={wishGifts}/>
     <header><div className="brand"><span className="brandmark"><Icon name="star" size={27}/></span><span>极光观测站<small>AURORA OBSERVATORY</small></span></div>
       <div className="compass" aria-hidden="true" ref={compass}><div className="tape">

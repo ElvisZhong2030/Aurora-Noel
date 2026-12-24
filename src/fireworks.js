@@ -1,7 +1,9 @@
 import {AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Points, ShaderMaterial, Vector2} from 'three';
+import {isChristmasDay} from './christmas-date.js';
 
 const duration = 2.65;
 const riseTime = .62;
+const christmasInterval = 1.55;
 const palette = [0xffc16c, 0x99def7, 0xff9c91, 0x9adbbd].map(color => new Color(color));
 
 const vertexShader = `
@@ -118,30 +120,48 @@ export function createFireworks(scene, lite) {
     return points;
   });
   let launches = 0;
+  let checkedSecond = -Infinity;
+  let christmas = false;
+  let nextLaunchIn = 0;
+
+  function launch() {
+    const points = slots.find(slot => !slot.visible);
+    if (!points) return false;
+    const uniforms = points.material.uniforms;
+    const side = launches % 2 ? .25 : .78;
+    uniforms.center.value.set(side + (Math.random() - .5) * .06, .72 + Math.random() * .062);
+    uniforms.rotation.value = Math.random() * Math.PI * 2;
+    uniforms.tint.value = palette[launches++ % palette.length];
+    uniforms.elapsed.value = 0;
+    points.visible = true;
+    return true;
+  }
 
   return {
     resize(width, height, dpr) {
       aspect.value = width / height;
       pixels.value = dpr;
     },
-    launch() {
-      const points = slots.find(slot => !slot.visible);
-      if (!points) return;
-      const uniforms = points.material.uniforms;
-      const side = launches % 2 ? .25 : .78;
-      uniforms.center.value.set(side + (Math.random() - .5) * .06, .72 + Math.random() * .062);
-      uniforms.rotation.value = Math.random() * Math.PI * 2;
-      uniforms.tint.value = palette[launches++ % palette.length];
-      uniforms.elapsed.value = 0;
-      points.visible = true;
-    },
-    update(dt) {
+    launch,
+    update(dt, now = Date.now()) {
       for (const points of slots) {
         if (!points.visible) continue;
         const elapsed = points.material.uniforms.elapsed;
         elapsed.value += dt;
         if (elapsed.value >= duration) points.visible = false;
       }
+
+      const second = Math.floor(now / 1000);
+      if (second !== checkedSecond) {
+        checkedSecond = second;
+        christmas = isChristmasDay(new Date(now));
+      }
+      if (!christmas) {
+        nextLaunchIn = 0;
+        return;
+      }
+      nextLaunchIn = Math.max(0, nextLaunchIn - dt);
+      if (nextLaunchIn === 0 && launch()) nextLaunchIn = christmasInterval;
     },
     dispose() {
       for (const points of slots) {

@@ -44,7 +44,7 @@
   position:absolute;right:var(--edge);bottom:230px;z-index:4;
   width:min(350px,calc(100% - 2 * var(--edge)));padding:9px 11px;
   border:1px solid #bfb28b59;border-radius:11px;background:#10242af2;
-  box-shadow:0 12px 34px #02090d70;backdrop-filter:blur(12px);
+  box-shadow:0 12px 34px #02090d70;
 }
 .online-music-head,.online-music-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .online-music-head{margin-bottom:5px;color:#ffe0a8;font-size:13px}

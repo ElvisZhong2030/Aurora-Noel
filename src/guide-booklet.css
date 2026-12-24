@@ -14,7 +14,6 @@
 .guide-booklet[open] { animation: booklet-open .28s ease-out both; }
 .guide-booklet::backdrop {
   background: #07152196;
-  backdrop-filter: blur(5px);
 }
 
 .booklet-paper {
