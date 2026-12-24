@@ -139,7 +139,14 @@ export default function App(){
           return <span key={index} style={{left:index*90}}>{bearings[(index+8)%8]}</span>;
         })}
       </div><em/></div>
-      <div className="header-actions"><button className={'sound-btn '+(track.playing?'on':'')} onClick={toggleMusic}><i className="bars"><b/><b/><b/><b/></i>{onlinePlayerOpen?'关闭在线播放器':track.loading?'正在载入音乐':track.playing?'音乐已开启':'开启音乐'}</button><span className="short-rule"/><Button icon="full" label="切换全屏" onClick={full}/></div>
+      <div className="header-actions">
+        <button className={'sound-btn '+(track.playing?'on':'')} onClick={toggleMusic}><i className="bars"><b/><b/><b/><b/></i>{onlinePlayerOpen?'关闭在线播放器':track.loading?'正在载入音乐':track.playing?'音乐已开启':'开启音乐'}</button>
+        <span className="short-rule"/>
+        <button type="button" className="firework-button" title="放烟花" aria-label="放烟花" disabled={!ready} onClick={()=>stage.current?.launchFirework()}>
+          <Icon name="firework" size={17}/><span>烟花</span>
+        </button>
+        <Button icon="full" label="切换全屏" onClick={full}/>
+      </div>
     </header>
     <section className={'hero '+(panel?'obscured':'')} aria-label="展示模式">
       <div className="eyebrow"><i/> 极光圣诞树</div><h1>Aurora<br/><em>Noël<span>.</span></em></h1>

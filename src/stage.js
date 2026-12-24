@@ -10,6 +10,7 @@ import {createBackdrop,WinterPass,createSnowfall} from './landscape.js';
 import {createAlbum} from './album.js';
 import {createTurnAxis} from './hand-rotation.js';
 import {defaultWeather, weatherPresets} from './weather.js';
+import {createFireworks} from './fireworks.js';
 
 export function createStage(canvas,music,onHeading,onGift){
   const lite=new URLSearchParams(location.search).has('lite');
@@ -28,6 +29,7 @@ export function createStage(canvas,music,onHeading,onGift){
   const warm=new T.DirectionalLight(0xffe1a6,1.9);warm.position.set(6,5,9);scene.add(warm);
   const fill=new T.DirectionalLight(0x69cba3,.77);fill.position.set(-6,3,7);scene.add(fill);
   const backdrop=createBackdrop(lite),flakes=createSnowfall(lite),tree=makeTree(scene,lite),album=createAlbum(scene,renderer,camera);
+  const fireworks=createFireworks(backdrop.scene,lite);
   flakes.scale.setScalar(treeScale);flakes.position.y=treeOffset;scene.add(flakes);
   let weather=weatherPresets[defaultWeather];
   const snowAmount=flakes.material.uniforms.snowAmount;
@@ -48,6 +50,7 @@ export function createStage(canvas,music,onHeading,onGift){
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight,mobile=w<=700;
     backdrop.resize(w,h);camera.aspect=w/h;camera.fov=40;
+    fireworks.resize(w,h,dpr);
     controls.position0.z=(mobile?Math.min(44,Math.max(40,19.7/camera.aspect)):29.5)*treeScale;
     if(initialFraming){camera.position.z=controls.position0.z;controls.update();initialFraming=false;}
     const shift=mobile?0:w*.083;
@@ -122,6 +125,7 @@ export function createStage(canvas,music,onHeading,onGift){
     const dt=before?Math.min(.14,Math.max(0,(ms-before)/1000)):1/60;before=ms;elapsed+=dt;
     const forming=animateEntrance(ms);
     animateWeather(dt);
+    fireworks.update(dt);
     const handYaw=yaw.advance(dt), handPitch=pitch.advance(dt);
     tree.steer(handVisible,handYaw);
     albumAngle+=handVisible?handYaw:dt*.12;
@@ -150,7 +154,7 @@ export function createStage(canvas,music,onHeading,onGift){
     albumAngle=0;
   }
   return {album,beginEntrance,finishEntrance,resetView,config:tree.config,setMode:m=>{floating=m==='float';},
-    setWeather(id){weather=weatherPresets[id]??weatherPresets[defaultWeather];},hand(f){
+    launchFirework:fireworks.launch,setWeather(id){weather=weatherPresets[id]??weatherPresets[defaultWeather];},hand(f){
     if(f.visible && f.steering && !entrance){
       yaw.add(f.turnRadians);
       pitch.add(f.tiltRadians);
@@ -162,6 +166,6 @@ export function createStage(canvas,music,onHeading,onGift){
     if(f.pinched)return album.grabNearest(f.x*2-1,1-f.y*2);
     album.releaseHand();
     return false;
-  },dispose(){cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();backdrop.dispose();env.dispose();
+  },dispose(){cancelAnimationFrame(frameId);ro.disconnect();events.abort();controls.dispose();album.dispose();fireworks.dispose();backdrop.dispose();env.dispose();
     scene.traverse(o=>{o.geometry?.dispose();if(o.material)for(const m of [].concat(o.material))m.dispose();});bloom.dispose();vignette.dispose();composer.passes.at(-1).dispose();composer.dispose();renderer.dispose();}};
 }

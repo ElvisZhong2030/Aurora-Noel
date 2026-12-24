@@ -3,6 +3,7 @@ const paths={
  star:<><path d="m12 1.5 2.4 7.8L22.5 12l-8.1 2.7-2.4 7.8-2.4-7.8L1.5 12l8.1-2.7Z"/><path d="m4 4 3 3m10 10 3 3m0-16-3 3M7 17l-3 3"/></>,
  tree:<><path d="m12 3 5 7h-3l5 6H5l5-6H7Z"/><path d="M12 16v5"/></>,
  spark:<><path d="m9 5 1.8 5.2L16 12l-5.2 1.8L9 19l-1.8-5.2L2 12l5.2-1.8Z"/><path d="m18 2 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/></>,
+ firework:<path d="M12 2v5m0 4h.01M5.6 4.6l3.6 3.6M2 11h5m10 0h5m-3.6-6.4-3.6 3.6M5.6 17.4l3.6-3.6m5.6 0 3.6 3.6M12 15v7"/>,
  sliders:<><path d="M4 6h6m4 0h6M4 12h2m4 0h10M4 18h9m4 0h3"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></>,
  album:<><rect x="3" y="5" width="17" height="15" rx="2"/><circle cx="8" cy="10" r="1.4"/><path d="m4 17 4-3 3 2 4-5 5 6M7 2h14"/></>,
  gift:<><path d="M4 11v9h16v-9M3 7h18v4H3zM12 7v13"/><path d="M12 7H8.9A2.4 2.4 0 1 1 11 3.5L12 7Zm0 0h3.1A2.4 2.4 0 1 0 13 3.5L12 7Z"/></>,
