@@ -25,6 +25,12 @@ export const defaultPlaylist = [
     title: 'We Wish You a Merry Christmas',
     filename: 'we-wish-you-a-merry-christmas',
   },
+  {
+    id: 'lonely-christmas',
+    title: 'Lonely Christmas',
+    artist: '陳奕迅 Eason Chan',
+    filename: 'lonely-christmas',
+  },
 ];
 
 export const christmasTracks = [
