@@ -1,10 +1,10 @@
 import {AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Points, ShaderMaterial, Vector2} from 'three';
 import {isChristmasDay} from './christmas-date.js';
 
-const duration = 3.25;
-const riseTime = .62;
-const christmasRhythm = [.32, .94, .68, .36, 1.08, .78];
-const palette = [0xffc16c, 0x99def7, 0xff9c91, 0x9adbbd].map(color => new Color(color));
+const duration = 4.85;
+const riseTime = 1.32;
+const christmasRhythm = [.75, 1.52, 1.12, .68, 1.53, 1.08];
+const palette = [0xff3936, 0xff5c49, 0xff3051, 0xff733d].map(color => new Color(color));
 
 const vertexShader = `
   uniform vec2 center;
@@ -17,68 +17,64 @@ const vertexShader = `
   attribute vec2 direction;
   attribute vec3 spark;
   varying float vAlpha;
-  varying float vWhite;
+  varying vec3 vLight;
+  uniform vec3 tint;
 
   void main(){
     float trail=spark.x;
     float seed=spark.y;
     float part=spark.z;
-    float t=elapsed-trail;
-    if(part>1.25 && part<1.5) t-=.13;
-    if(part>.5 && part<.9) t-=.065;
     vec2 point=center;
     float size=1.;
     vAlpha=0.;
-    vWhite=1.;
-
+    vLight=vec3(1.,.61,.25);
+    float age=elapsed-riseTime;
     if(part<.5){
+      float t=elapsed-trail;
       if(t>=0. && t<riseTime){
-        float travel=1.-pow(1.-t/riseTime,1.5);
-        point=mix(vec2(center.x+sign(center.x-.5)*.055,.30),center,travel);
-        point.x+=sin(travel*8.+seed*10.)*.005*trail;
-        vAlpha=exp(-trail*9.)*smoothstep(0.,.08,t);
-        size=mix(5.8,2.1,clamp(trail*5.,0.,1.));
+        float travel=1.-pow(1.-t/riseTime,1.42);
+        point.y=mix(.24,center.y,travel)-.12*trail*trail;
+        point.x+=(.003*sin(14.*travel)+.025*(seed-.5)*trail)*sin(3.14159*travel)/aspect;
+        vAlpha=exp(-trail*6.)*smoothstep(0.,.045,t);
+        size=3.+8.*exp(-trail*72.);
+        vLight+=vec3(.45,.35,.45)*exp(-trail*12.);
       }
-    }else if(t>=riseTime){
-      float age=t-riseTime;
+    }else if(age>=0.){
       if(part>1.5){
-        vAlpha=.65*exp(-age*24.);
-        size=24.+age*60.;
+        vAlpha=.85*exp(-age*13.);
+        size=60.+age*80.;
       }else{
+        // Sample earlier positions along the same ballistic arc to draw a continuous tail.
+        float t=max(0.,age-trail*min(age,.64));
         vec2 ray=mat2(cos(rotation),sin(rotation),-sin(rotation),cos(rotation))*direction;
         float radius=min(.265,aspect*.245)*scale;
-        point+=ray*vec2(1./aspect,1.)*radius*(1.-exp(-2.5*age));
-        point.y-=radius*(.13+.045*seed)*age*age;
-        float fade=1.-smoothstep(.72,1.65+seed*.63,age);
-        float twinkle=.82+.18*sin(age*18.+seed*42.);
-        vAlpha=smoothstep(0.,.045,age)*fade*twinkle*exp(-trail*9.);
-        size=(3.2+seed*2.4)*(1.-.35*smoothstep(.52,2.,age))*exp(-trail*3.);
-        vWhite=.57*exp(-4.*age)+.12*seed;
-        if(part>1.25) vWhite=.88;
-        if(part<.9){
-          vWhite=.64;
-          vAlpha*=.68+.32*cos(26.*age+seed*70.);
-          point.y-=radius*.09*age*age;
-        }
+        point+=ray*vec2(1./aspect,1.)*radius*(1.-exp(-2.2*t));
+        point.y-=radius*(.084+.023*seed)*t*t;
+        float fade=1.-smoothstep(1.15,2.35+seed*1.05,age);
+        float head=1.-smoothstep(.0,.083,trail);
+        float heat=exp(-age*1.15);
+        float shimmer=.91+.09*sin(seed*92.+age*22.);
+        vAlpha=smoothstep(.01,.17,age)*fade*shimmer*(.36+.64*head)*pow(1.-trail,1.4);
+        size=2.7+1.8*heat+head*2.5;
+        vLight=mix(vec3(1.,.42+.32*heat,.13+.27*heat),tint,head*.94);
+        vLight+=vec3(.52,.42,.34)*exp(-age*5.);
       }
     }
-
     gl_PointSize=max(1.,size*pixels);
     gl_Position=vec4(point*2.-1.,0.,1.);
   }
 `;
 
 const fragmentShader = `
-  uniform vec3 tint;
   varying float vAlpha;
-  varying float vWhite;
+  varying vec3 vLight;
   void main(){
     float distanceFromCenter=length(gl_PointCoord-.5);
     float halo=(1.-smoothstep(.08,.50,distanceFromCenter))*.32;
     float core=1.-smoothstep(.02,.23,distanceFromCenter);
     float alpha=vAlpha*(halo+core*.68);
     if(alpha<.01)discard;
-    gl_FragColor=vec4(mix(tint,vec3(1.,.95,.82),vWhite)*1.65,alpha);
+    gl_FragColor=vec4(vLight*1.9,alpha);
     #include <colorspace_fragment>
   }
 `;
@@ -91,17 +87,16 @@ function createSparks(count, trails) {
     sparks.push(trail, seed, part);
   }
 
-  for (let i = 0; i < 12; i++) add(0, 0, i * .016, i / 12, 0);
+  for (let i = 0; i < 150; i++) add(0, 0, i * .004, Math.random(), 0);
   add(0, 0, 0, 0, 2);
   for (let i = 0; i < count; i++) {
     const angle = (i + (Math.random() - .5) * .9) * Math.PI * 2 / count;
     const seed = Math.random();
-    // One shell with a colored crown, a glittering ring and a warm core.
-    const layer = i % 5;
-    const speed = layer === 0 ? .12 + .37*seed : layer === 1 ? .56 + .055*seed : .65 + .35*Math.sqrt(seed);
-    const part = layer === 0 ? 1.4 : layer === 1 ? .8 : 1;
+    // A projected spherical shell with shorter rays near the center.
+    const depth = Math.random()*.95;
+    const speed = Math.sqrt(1-depth*depth)*(.92+.08*seed);
     for (let trail = 0; trail < trails; trail++) {
-      add(Math.cos(angle) * speed, Math.sin(angle) * speed, trail * .21 / (trails-1), seed, part);
+      add(Math.cos(angle)*speed, Math.sin(angle)*speed, trail/(trails-1), seed, 1);
     }
   }
 
@@ -112,7 +107,7 @@ function createSparks(count, trails) {
 }
 
 export function createFireworks(scene, lite) {
-  const geometry = createSparks(lite ? 175 : 350, lite ? 6 : 11);
+  const geometry = createSparks(lite ? 96 : 152, lite ? 40 : 72);
   const aspect = {value: 1};
   const pixels = {value: 1};
   const slots = Array.from({length: lite ? 7 : 10}, () => {
@@ -141,7 +136,7 @@ export function createFireworks(scene, lite) {
     const points = slots.find(slot => !slot.visible);
     if (!points) return false;
     const uniforms = points.material.uniforms;
-    const side = launches % 2 ? .255 : .745;
+    const side = launches % 2 ? .765 : .30;
     const scale = [1, .83, .74, 1, .86, .78][launches % 6];
     uniforms.scale.value = scale;
     uniforms.center.value.set(side + (Math.random() - .5) * .10, .93 - .24*scale + Math.random()*.05);

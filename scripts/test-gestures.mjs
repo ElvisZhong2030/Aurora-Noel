@@ -133,39 +133,20 @@ const slowMoves = [0, .007, .015, .025, .033, .041].map((x, i) => slowPalm(i * 3
 assert.ok(slowMoves.every(state => state.steering && !state.dropGift));
 assert.ok(slowMoves.at(-1).turnRadians > 0 && slowMoves.at(-1).tiltRadians > 0);
 
-const giftMotion = translatePalm();
-const down = [0, .065, .13, .19, .24, .29, .29, .29, .29, .29];
-const firstDrop = down.map((y, i) => giftMotion(i * 33, 0, y));
-assert.equal(firstDrop.filter(state => state.dropGift).length, 1);
-assert.ok(firstDrop.slice(1, 6).every(state => !state.steering && !state.turnRadians && !state.tiltRadians));
-for (const [time, y] of [[340, .21], [380, .13], [420, .06], [454, 0], [495, 0]]) {
-  assert.equal(giftMotion(time, 0, y).dropGift, false);
+const downward = translatePalm();
+for (const [i,y] of [0,.065,.13,.19,.24,.29].entries()) {
+  const f=downward(i*33,0,y);
+  assert.ok(f.steering && !f.dropGift && !f.weatherNumber);
 }
-assert.equal(down.filter((y, i) => giftMotion(530 + i * 33, 0, y).dropGift).length, 1);
-
-const portrait = translatePalm(hand(1), 9 / 16);
-assert.equal(down.filter((y, i) => portrait(i * 42, 0, y * .48).dropGift).length, 1);
-const relaxedThumb = translatePalm(hand(.53));
-assert.equal(down.filter((y, i) => relaxedThumb(i * 33, 0, y).dropGift).length, 1);
-
-for (const pose of [scissors, like, hand(.2), hand(1, true)]) {
-  const send = translatePalm(pose);
-  assert.ok(down.every((y, i) => !send(i * 33, 0, y).dropGift));
+for(let n=1;n<=4;n++){
+  const pose=hand(1), read=createGestureFilter();
+  pose[4]=toPoint(.48,.57);
+  for(let i=n;i<4;i++) pose[8+i*4].y=.59;
+  const results=[0,55,110,170,240,290,350].map(t=>read(pose,pose,t));
+  assert.deepEqual(results.map(f=>f.weatherNumber),[0,0,0,0,n,0,0]);
+  assert.ok(results.every(f=>!f.spreading && !f.pinched));
 }
-for (const trajectory of [
-  [[0, 0], [.004, .002], [.003, -.004], [0, 0]],
-  [[0, 0], [.007, -.08], [.014, -.16], [.020, -.23]],
-  [[0, 0], [.04, .06], [.08, .12], [.12, .18]],
-  [[0, 0], [.13, 0], [.13, 0]],
-  [[0, 0], [.04, 0], [null, 0], [.18, 0], [.22, 0]],
-]) {
-  const send = translatePalm();
-  assert.ok(trajectory.every(([x, y], i) => {
-    const state = send(i * 33, x, y);
-    return !state.dropGift;
-  }));
-}
-console.log('Passed continuous steering at different speeds, downward gift, rearming, and motion rejection.');
+console.log('Passed downward steering and four debounced weather gestures.');
 
 const spread = createGestureFilter(), opened = hand(1);
 spread(opened,opened,0);

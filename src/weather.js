@@ -22,3 +22,5 @@ export const weatherPresets = {
     snow: .12,
   },
 };
+
+export const weatherByNumber = [null, 'aurora', 'clear', 'snow', 'mist'];

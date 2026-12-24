@@ -169,7 +169,6 @@ export function createStage(canvas,music,onHeading,onGift){
     handSpread=f.visible&&f.spreading;
     if(!f.visible){album.releaseHand();handVisible=false;return false;}
     handVisible=true;
-    if(f.dropGift) onGift?.();
     if(f.pinched)return album.grabNearest(f.x*2-1,1-f.y*2);
     album.releaseHand();
     return false;
