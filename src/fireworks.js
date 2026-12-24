@@ -5,7 +5,7 @@ const duration = 4.85;
 const riseTime = 1.32;
 const christmasRhythm = [.75, 1.52, 1.12, .68, 1.53, 1.08];
 const palette = [
-  0xff3936, 0x59caff, 0xffc43d, 0xb56aff, 0x38eb99, 0xff579d, 0xff733d,
+  0xff3936, 0x59caff, 0xffc43d, 0x38eb99, 0xff579d, 0xff733d,
 ].map(color => new Color(color));
 
 const vertexShader = `

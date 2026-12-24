@@ -2,6 +2,7 @@
 import { Scene as cr, Camera as oo, PlaneGeometry as zn, Mesh as te, ShaderMaterial as _e, CanvasTexture as ho, SRGBColorSpace as Pe, BufferGeometry as de, Float32BufferAttribute as jt, Points as Ac } from "three";
 import { Pass as Bi } from "three/addons/postprocessing/Pass.js";
 import {defaultWeather, weatherPresets} from './weather.js';
+import {DataTexture, RedFormat, RepeatWrapping, LinearFilter} from 'three';
 const Jc = Math.PI * 2;
 function An(y) {
   return () => {
@@ -9,6 +10,32 @@ function An(y) {
     let E = Math.imul(y ^ y >>> 15, 1 | y);
     return E = E + Math.imul(E ^ E >>> 7, 61 | E) ^ E, ((E ^ E >>> 14) >>> 0) / 4294967296;
   };
+}
+// Bake a periodic cloud field once. Adjacent cells always share corner values,
+// independent of GPU precision and shader optimizations at grid boundaries.
+function snowCloudTexture() {
+  const size = 512, random = An(8721);
+  const field = new Float32Array(size * size);
+  const smooth = x => x*x*x*(x*(x*6-15)+10);
+  const mix = (a,b,t) => a+(b-a)*t;
+  for (const [cells,weight] of [[4,.19],[8,.45],[16,.21],[32,.10],[64,.05]]) {
+    const grid = Float32Array.from({length:cells*cells},random);
+    for (let y=0;y<size;y++) {
+      const v=y*cells/size, j=Math.floor(v), fy=smooth(v-j);
+      const row=j*cells, next=((j+1)%cells)*cells;
+      for (let x=0;x<size;x++) {
+        const u=x*cells/size, i=Math.floor(u), k=(i+1)%cells, fx=smooth(u-i);
+        const a=mix(grid[row+i],grid[row+k],fx);
+        const b=mix(grid[next+i],grid[next+k],fx);
+        field[y*size+x]+=weight*mix(a,b,fy);
+      }
+    }
+  }
+  const texture=new DataTexture(Uint8Array.from(field,v=>Math.round(v*255)),size,size,RedFormat);
+  texture.wrapS=texture.wrapT=RepeatWrapping;
+  texture.minFilter=texture.magFilter=LinearFilter;
+  texture.needsUpdate=true;
+  return texture;
 }
 const Yl = `
   varying vec2 vUv;
@@ -21,6 +48,7 @@ const Yl = `
   uniform float auroraStrength;
   uniform float starlight;
   uniform float cloudCover;
+  uniform sampler2D snowClouds;
   uniform float mist;
   varying vec2 vUv;
 
@@ -85,8 +113,10 @@ const Yl = `
     c+=vec3(.73,.80,.82)*moonMask*moonLight*(.09+.91*crescent);
     c+=vec3(.16,.22,.31)*exp(-moonR*31.)*.48;
     if(cloudCover>.002){
-      vec2 drift=vec2(p.x*4.2-time*.028,p.y*10.);
-      float bank=clouds(drift)+.23*noise(drift*.43+vec2(11.6,7.2));
+      vec2 drift=vec2(p.x*.525-time*.0035,p.y*1.25);
+      drift.y+=.026*sin(drift.x*9.+p.y*6.)+.012*sin(drift.x*23.);
+      vec2 detail=mat2(.8,.6,-.6,.8)*drift*1.73+vec2(time*.002,.37);
+      float bank=texture2D(snowClouds,drift).r+.20*texture2D(snowClouds,detail).r;
       float cover=smoothstep(.24,.82,bank)*smoothstep(.21,.58,p.y);
       vec3 cloudColor=mix(vec3(.085,.112,.16),vec3(.25,.31,.38),bank);
       c=mix(c,cloudColor,cover*cloudCover);
@@ -124,6 +154,7 @@ const terrainFragment = `
 function Ox(i) {
   const initialSky = Object.fromEntries(Object.entries(weatherPresets[defaultWeather].sky).map(([key, value]) => [key, {value}]));
   const t = new cr(), e = new oo(), n = new zn(2, 2), s = { time: { value: 0 }, aspect: { value: 1 }, mobile: { value: 0 }, lightweight: { value: i ? 1 : 0 }, ...initialSky }, r = new te(n, new _e({ uniforms: s, vertexShader: Yl, fragmentShader: Fx, depthTest: false, depthWrite: false }));
+  s.snowClouds = {value:snowCloudTexture()};
   r.frustumCulled = false, t.add(r);
   const a = new ho(document.createElement("canvas"));
   a.colorSpace = Pe;
@@ -131,7 +162,7 @@ function Ox(i) {
   return o.frustumCulled = false, o.renderOrder = 1, t.add(o), { scene: t, camera: e, uniforms: s, resize(l, c) {
     s.aspect.value = l / c, s.mobile.value = l < 760 ? 1 : 0, Bx(a.image, l, c, i), a.needsUpdate = true;
   }, dispose() {
-    n.dispose(), r.material.dispose(), o.material.dispose(), a.dispose();
+    n.dispose(), r.material.dispose(), o.material.dispose(), a.dispose(), s.snowClouds.value.dispose();
   } };
 }
 function Bx(i, t, e, n) {
