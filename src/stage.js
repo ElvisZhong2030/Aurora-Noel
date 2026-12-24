@@ -9,6 +9,7 @@ import {makeTree,treeScale,treeOffset} from './tree.js';
 import {createBackdrop,WinterPass,createSnowfall} from './landscape.js';
 import {createAlbum} from './album.js';
 import {createTurnAxis} from './hand-rotation.js';
+import {defaultWeather, weatherPresets} from './weather.js';
 
 export function createStage(canvas,music,onHeading,onGift){
   const lite=new URLSearchParams(location.search).has('lite');
@@ -28,6 +29,16 @@ export function createStage(canvas,music,onHeading,onGift){
   const fill=new T.DirectionalLight(0x69cba3,.77);fill.position.set(-6,3,7);scene.add(fill);
   const backdrop=createBackdrop(lite),flakes=createSnowfall(lite),tree=makeTree(scene,lite),album=createAlbum(scene,renderer,camera);
   flakes.scale.setScalar(treeScale);flakes.position.y=treeOffset;scene.add(flakes);
+  let weather=weatherPresets[defaultWeather];
+  const snowAmount=flakes.material.uniforms.snowAmount;
+  function animateWeather(dt){
+    for(const [name,target] of Object.entries(weather.sky)){
+      const uniform=backdrop.uniforms[name];
+      uniform.value=T.MathUtils.damp(uniform.value,target,5,dt);
+    }
+    snowAmount.value=T.MathUtils.damp(snowAmount.value,weather.snow,5,dt);
+    flakes.visible=snowAmount.value>.008;
+  }
   scene.fog=new T.Fog('#142b3b',37*treeScale,72*treeScale);
   const composer=new EffectComposer(renderer);composer.addPass(new WinterPass(backdrop,scene,camera));
   const bloom=new UnrealBloomPass(new T.Vector2(600,400),.31,.49,.59);composer.addPass(bloom);
@@ -110,6 +121,7 @@ export function createStage(canvas,music,onHeading,onGift){
     if(document.hidden){before=0;return;}
     const dt=before?Math.min(.14,Math.max(0,(ms-before)/1000)):1/60;before=ms;elapsed+=dt;
     const forming=animateEntrance(ms);
+    animateWeather(dt);
     const handYaw=yaw.advance(dt), handPitch=pitch.advance(dt);
     tree.steer(handVisible,handYaw);
     albumAngle+=handVisible?handYaw:dt*.12;
@@ -137,7 +149,8 @@ export function createStage(canvas,music,onHeading,onGift){
     tree.resetRotation();
     albumAngle=0;
   }
-  return {album,beginEntrance,finishEntrance,resetView,config:tree.config,setMode:m=>{floating=m==='float';},hand(f){
+  return {album,beginEntrance,finishEntrance,resetView,config:tree.config,setMode:m=>{floating=m==='float';},
+    setWeather(id){weather=weatherPresets[id]??weatherPresets[defaultWeather];},hand(f){
     if(f.visible && f.steering && !entrance){
       yaw.add(f.turnRadians);
       pitch.add(f.tiltRadians);

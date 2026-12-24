@@ -14,6 +14,12 @@
 .guide-group dl div{display:flex;align-items:baseline;justify-content:space-between;gap:9px;padding:6px 0;border-bottom:1px solid #b1b6a71c;font-size:12px;line-height:1.45}
 .guide-group dt{color:#e6ebe3;flex:none}
 .guide-group dd{color:#b7c6c2;text-align:right;margin:0}
+.weather-switch{min-width:0;margin:14px 0 16px;padding:0;border:0}
+.weather-switch legend{padding:0;color:#ddc69c;font-size:13px;font-weight:550}
+.weather-switch>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:7px}
+.weather-switch button{min-height:34px;padding:5px 2px;border:1px solid var(--line);border-radius:5px;color:#c4ccc5;font-size:12px;white-space:nowrap}
+.weather-switch button:hover{background:#ffffff12}
+.weather-switch button[aria-pressed=true]{border-color:#e6ca8e69;background:#c7ac7430;color:#ffe0a8}
 .music-heading{margin:10px 0 8px;color:#ddc69c;font-size:13px;font-weight:550}
 .music-tracks{display:grid;gap:4px;margin:0;padding:0;list-style:none}
 .music-tracks li{display:flex;align-items:center;gap:4px;min-width:0}

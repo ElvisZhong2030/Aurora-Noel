@@ -5,6 +5,7 @@ import {christmasTracks} from './music-tracks.js';
 import {initialLocalTrack,playlist} from './preloaded-music.js';
 import {startHands} from './hands.js';
 import {defaults} from './tree.js';
+import {defaultWeather, weatherPresets} from './weather.js';
 import {Icon} from './Icons.jsx';
 import {Cover} from './Cover.jsx';
 import {Prelude} from './Prelude.jsx';
@@ -51,6 +52,7 @@ export default function App(){
   const wishGifts = useRef(null);
   const canvas=useRef(),stage=useRef(),sound=useRef(),video=useRef(),compass=useRef(),upload=useRef(),audioUpload=useRef(),camSession=useRef(),timer=useRef();
   const [mode,setMode]=useState('tree'),[cfg,setCfg]=useState(defaults),[panel,setPanel]=useState(''),[rows,setRows]=useState([]),[notice,setNotice]=useState(''),[fatal,setFatal]=useState(''),[busy,setBusy]=useState(false);
+  const [weather,setWeather]=useState(defaultWeather);
   const [track,setTrack]=useState({...initialLocalTrack,playing:false,loading:false}),[audioDragging,setAudioDragging]=useState(false);
   const [onlineTrack,setOnlineTrack]=useState(playlist[0].recording?null:playlist[0]),[onlinePlayerOpen,setOnlinePlayerOpen]=useState(false);
   const [cam,setCam]=useState('off'),[status,setStatus]=useState('摄像头未启用'),[fold,setFold]=useState(false),[ready,setReady]=useState(false);
@@ -63,12 +65,17 @@ export default function App(){
     return ()=>{cancelAnimationFrame(id);surface.removeEventListener('webglcontextlost',lost);camSession.current?.abort();engine?.dispose();music.dispose();clearTimeout(timer.current);};
   },[]);
   useEffect(()=>{stage.current?.config(cfg);},[cfg,ready]);
+  useEffect(()=>{stage.current?.setWeather(weather);},[weather,ready]);
   useEffect(()=>{stage.current?.setMode(mode);},[mode,ready]);
   useEffect(()=>{const close=e=>{if(e.key==='Escape'&&!booklet)setPanel('');};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[booklet]);
   function set(key,value){setCfg(c=>({...c,[key]:value}));}
   function togglePanel(p){setPanel(prev=>prev===p?'':p);}
-  function resetScene(){
+  function restoreLayout(){
     setCfg({...defaults});
+    setWeather(defaultWeather);
+  }
+  function resetScene(){
+    restoreLayout();
     setMode('tree');
     stage.current.resetView();
     msg('已恢复默认布置和视角');
@@ -146,7 +153,21 @@ export default function App(){
       <div key={panel} className="panel-content">
       {panel==='guide'&&guideGroups.map(([title,icon,actions])=><section key={title} className="guide-group"><h3><Icon name={icon} size={15}/>{title}</h3><dl>{actions.map(([action,input])=><div key={action}><dt>{action}</dt><dd>{input}</dd></div>)}</dl></section>)}
       {panel==='guide'&&<button className="text-btn" onClick={()=>setBooklet('panel')}>打开使用手册</button>}
-      {panel==='scene'&&<><Range label="星光粒子" value={cfg.count} min={1000} max={10000} step={100} onChange={v=>set('count',v)}/><div className="palette">{[['gold','主色'],['accent','点缀色']].map(([k,t])=><label key={k}>{t}<input type="color" aria-label={t} value={cfg[k]} onChange={e=>set(k,e.target.value)}/></label>)}</div><Range label="金属礼盒" value={cfg.gifts} min={0} max={600} onChange={v=>set('gifts',v)}/><Range label="玻璃彩球" value={cfg.balls} min={0} max={600} onChange={v=>set('balls',v)}/><button className="text-btn" onClick={()=>setCfg({...defaults})}>恢复默认布置</button></>}
+      {panel==='scene'&&<>
+        <fieldset className="weather-switch">
+          <legend>天气</legend>
+          <div>
+            {Object.entries(weatherPresets).map(([id,preset])=>
+              <button key={id} type="button" aria-pressed={weather===id} onClick={()=>setWeather(id)}>{preset.label}</button>
+            )}
+          </div>
+        </fieldset>
+        <Range label="星光粒子" value={cfg.count} min={1000} max={10000} step={100} onChange={v=>set('count',v)}/>
+        <div className="palette">{[['gold','主色'],['accent','点缀色']].map(([k,t])=><label key={k}>{t}<input type="color" aria-label={t} value={cfg[k]} onChange={e=>set(k,e.target.value)}/></label>)}</div>
+        <Range label="金属礼盒" value={cfg.gifts} min={0} max={600} onChange={v=>set('gifts',v)}/>
+        <Range label="玻璃彩球" value={cfg.balls} min={0} max={600} onChange={v=>set('balls',v)}/>
+        <button className="text-btn" onClick={restoreLayout}>恢复默认布置</button>
+      </>}
       {panel==='album'&&<><p>照片保存在此浏览器中，添加后会环绕树身。</p><input ref={upload} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={e=>add(e.target.files)}/><button className="drop" disabled={busy||!ready} onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(!busy)add(e.dataTransfer.files);}} onClick={()=>upload.current.click()}><Icon name="upload"/><strong>{busy?'正在装框…':'添加照片'}</strong><small>JPG / PNG / WEBP</small></button><div className="thumbs">{rows.map(r=><figure key={r.id}><img src={r.url} alt={r.name}/><button aria-label={'移除 '+r.name} onClick={async()=>{try{setRows(await stage.current.album.remove(r.id));}catch(e){msg(e.message);}}}>×</button></figure>)}</div></>}
       {panel==='music'&&<>
         <h3 className="music-heading">默认歌单</h3>
@@ -185,7 +206,7 @@ export default function App(){
           <small id="audio-file-types">支持 {audioFormats.join(' / ')}</small>
         </details>
       </>}
-      {panel==='settings'&&<><p>恢复默认配色、粒子和装饰数量，并回到圣诞树的初始视角。</p><button className="confirm" disabled={!ready} onClick={resetScene}>重置场景</button></>}
+      {panel==='settings'&&<><p>恢复默认天气、配色、粒子和装饰数量，并回到圣诞树的初始视角。</p><button className="confirm" disabled={!ready} onClick={resetScene}>重置场景</button></>}
       </div>
     </section>}
     <section className={'player '+(track.playing?'playing':'')} aria-label="音乐播放器">

@@ -1,6 +1,7 @@
 // Original Aurora Noël rendering routines. Source and permission in public/licenses/NOTICES.txt.
 import { Scene as cr, Camera as oo, PlaneGeometry as zn, Mesh as te, ShaderMaterial as _e, CanvasTexture as ho, SRGBColorSpace as Pe, BufferGeometry as de, Float32BufferAttribute as jt, Points as Ac } from "three";
 import { Pass as Bi } from "three/addons/postprocessing/Pass.js";
+import {defaultWeather, weatherPresets} from './weather.js';
 const Jc = Math.PI * 2;
 function An(y) {
   return () => {
@@ -17,6 +18,10 @@ const Yl = `
   uniform float aspect;
   uniform float mobile;
   uniform float lightweight;
+  uniform float auroraStrength;
+  uniform float starlight;
+  uniform float cloudCover;
+  uniform float mist;
   varying vec2 vUv;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }
@@ -63,12 +68,14 @@ const Yl = `
     c+=vec3(.009,.044,.054)*clouds(vec2(p.x*6.,p.y*11.))*sin(uv.y*3.1);
     vec2 st=vec2(uv.x*aspect,uv.y);
     float stars=starfield(st,mix(163.,102.,lightweight),.73)*.63+starfield(st,mix(73.,48.,lightweight),.94)*.92;
-    c+=vec3(.58,.76,1.)*stars*smoothstep(.16,.48,uv.y);
-    vec2 a=p;
-    a.y+=.20*a.x+.035*sin(a.x*6.+time*.05);
-    vec3 lights=curtain(a,0.)*.67+curtain(a+vec2(.25,.16),1.)*.57;
-    if(lightweight<.5)lights+=curtain(a-vec2(.20,.002),2.)*.35;
-    c+=lights*smoothstep(.28,.57,uv.y);
+    c+=vec3(.58,.76,1.)*stars*smoothstep(.16,.48,uv.y)*starlight;
+    if(auroraStrength>.002){
+      vec2 a=p;
+      a.y+=.20*a.x+.035*sin(a.x*6.+time*.05);
+      vec3 lights=curtain(a,0.)*.67+curtain(a+vec2(.25,.16),1.)*.57;
+      if(lightweight<.5)lights+=curtain(a-vec2(.20,.002),2.)*.35;
+      c+=lights*smoothstep(.28,.57,uv.y)*auroraStrength;
+    }
     vec2 moon=(uv-vec2(mix(.88,.82,mobile),.827))*vec2(aspect,1.);
     float moonR=length(moon);
     float moonMask=1.-smoothstep(.014,.015,moonR);
@@ -77,19 +84,50 @@ const Yl = `
     float crescent=smoothstep(.015,.023,length(moon-vec2(.008,.004)));
     c+=vec3(.73,.80,.82)*moonMask*moonLight*(.09+.91*crescent);
     c+=vec3(.16,.22,.31)*exp(-moonR*31.)*.48;
+    if(cloudCover>.002){
+      vec2 drift=vec2(p.x*4.2-time*.028,p.y*10.);
+      float bank=clouds(drift)+.23*noise(drift*.43+vec2(11.6,7.2));
+      float cover=smoothstep(.24,.82,bank)*smoothstep(.21,.58,p.y);
+      vec3 cloudColor=mix(vec3(.085,.112,.16),vec3(.25,.31,.38),bank);
+      c=mix(c,cloudColor,cover*cloudCover);
+      c+=vec3(.065,.075,.086)*cloudCover*exp(-moonR*9.)*cover;
+    }
+    float horizonDistance=(p.y-mix(.31,.42,mobile))*4.8;
+    float horizonFog=exp(-horizonDistance*horizonDistance);
+    c=mix(c,vec3(.24,.34,.40),horizonFog*mist*.63);
     float grain=hash(gl_FragCoord.xy+fract(time)*.001)-.5;
     gl_FragColor=vec4(pow(max(c+grain*.013,0.),vec3(2.45)),1.);
     #include <colorspace_fragment>
   }
 `;
+const terrainFragment = `
+  uniform sampler2D image;
+  uniform float time;
+  uniform float starlight;
+  uniform float mist;
+  uniform float mobile;
+  varying vec2 vUv;
+  void main(){
+    vec4 color=texture2D(image,vUv);
+    // Painted stars are translucent, while distant terrain is opaque.
+    float terrain=smoothstep(.43,.9,color.a);
+    color.a*=mix(starlight,1.,terrain);
+    float horizon=mix(.31,.42,mobile);
+    float drift=.028*sin(vUv.x*8.-time*.17)+.016*sin(vUv.x*20.+time*.11);
+    float bankDistance=(vUv.y-horizon-drift)*6.2;
+    float bank=exp(-bankDistance*bankDistance);
+    color.rgb=mix(color.rgb,vec3(.049,.087,.115),bank*terrain*mist*.74);
+    gl_FragColor=color;
+    #include <colorspace_fragment>
+  }
+`;
 function Ox(i) {
-  const t = new cr(), e = new oo(), n = new zn(2, 2), s = { time: { value: 0 }, aspect: { value: 1 }, mobile: { value: 0 }, lightweight: { value: i ? 1 : 0 } }, r = new te(n, new _e({ uniforms: s, vertexShader: Yl, fragmentShader: Fx, depthTest: false, depthWrite: false }));
+  const initialSky = Object.fromEntries(Object.entries(weatherPresets[defaultWeather].sky).map(([key, value]) => [key, {value}]));
+  const t = new cr(), e = new oo(), n = new zn(2, 2), s = { time: { value: 0 }, aspect: { value: 1 }, mobile: { value: 0 }, lightweight: { value: i ? 1 : 0 }, ...initialSky }, r = new te(n, new _e({ uniforms: s, vertexShader: Yl, fragmentShader: Fx, depthTest: false, depthWrite: false }));
   r.frustumCulled = false, t.add(r);
   const a = new ho(document.createElement("canvas"));
   a.colorSpace = Pe;
-  const o = new te(n, new _e({ uniforms: { image: { value: a } }, vertexShader: Yl, fragmentShader: "uniform sampler2D image; varying vec2 vUv; void main(){gl_FragColor=texture2D(image,vUv); #include <colorspace_fragment> }".replace("#include", `
-#include`).replace("> }", `>
-}`), transparent: true, depthTest: false, depthWrite: false }));
+  const o = new te(n, new _e({ uniforms: { image: { value: a }, time: s.time, starlight: s.starlight, mist: s.mist, mobile: s.mobile }, vertexShader: Yl, fragmentShader: terrainFragment, transparent: true, depthTest: false, depthWrite: false }));
   return o.frustumCulled = false, o.renderOrder = 1, t.add(o), { scene: t, camera: e, uniforms: s, resize(l, c) {
     s.aspect.value = l / c, s.mobile.value = l < 760 ? 1 : 0, Bx(a.image, l, c, i), a.needsUpdate = true;
   }, dispose() {
@@ -175,7 +213,7 @@ class tg extends Bi {
   }
 }
 const ng = `
-  uniform float time; uniform float pixels;
+  uniform float time; uniform float pixels; uniform float snowAmount;
   attribute float seed; attribute float size;
   varying float vAlpha;
   void main(){
@@ -184,8 +222,10 @@ const ng = `
     p.x+=sin(time*.5+seed*37.+p.y*.32)*(.38+seed*.5);
     p.z+=cos(time*.39+seed*41.)*.53;
     vec4 mv=modelViewMatrix*vec4(p,1.);
-    vAlpha=smoothstep(3.,11.,-mv.z)*(.24+seed*.61)*smoothstep(-9.5,-6.,p.y);
-    gl_PointSize=clamp(size*pixels*38./max(2.,-mv.z),1.,12.);
+    float density=smoothstep(seed*.72,seed*.72+.28,snowAmount);
+    float heavy=max(0.,snowAmount-1.);
+    vAlpha=smoothstep(3.,11.,-mv.z)*(.24+seed*.61)*smoothstep(-9.5,-6.,p.y)*density*(1.+heavy*.18);
+    gl_PointSize=clamp(size*pixels*38./max(2.,-mv.z)*(1.+heavy*.40),1.,12.);
     gl_Position=projectionMatrix*mv;
   }
 `, ig = `
@@ -206,7 +246,7 @@ function sg(i) {
   }
   const r = new de();
   r.setAttribute("position", new jt(e, 3)), r.setAttribute("seed", new jt(s, 1)), r.setAttribute("size", new jt(n, 1));
-  const a = new Ac(r, new _e({ uniforms: { time: { value: 0 }, pixels: { value: 1 } }, vertexShader: ng, fragmentShader: ig, transparent: true, depthWrite: false, toneMapped: false }));
+  const a = new Ac(r, new _e({ uniforms: { time: { value: 0 }, pixels: { value: 1 }, snowAmount: { value: weatherPresets[defaultWeather].snow } }, vertexShader: ng, fragmentShader: ig, transparent: true, depthWrite: false, toneMapped: false }));
   return a.frustumCulled = false, a;
 }
 export {
