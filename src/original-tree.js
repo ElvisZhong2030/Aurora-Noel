@@ -136,8 +136,8 @@ const Hx = `
     float wave=.5+.5*sin(time*(1.3+seed*3.)+s*4.);
     vBurst=smoothstep(0.06,.78,spread)*(1.-.53*forming);
     float chase=pow(.5+.5*sin(position.y*1.58-time*1.85),3.);
-    float sparkle=mix(.67+.68*pow(wave,2.),.93+.21*wave+.23*chase,garland);
-    vColor=color*(sparkle+audio*.35)*(1.+1.38*vBurst);
+    float sparkle=mix(.72+.64*wave*wave,.83+.18*wave+.19*chase,garland);
+    vColor=color*(sparkle+audio*.30)*(1.+1.12*vBurst);
     if(openingPaletteWeight>0.){
       float palettePick=fract(seed*47.);
       vec3 openingColor=vec3(.94,.94,.92);
@@ -148,7 +148,7 @@ const Hx = `
     }
     vKind=kind;
     vec4 mv=modelViewMatrix*vec4(p,1.);
-    float sparkSize=size+vBurst*(3.8+5.1*seed*seed);
+    float sparkSize=size+vBurst*(2.8+5.4*seed*seed);
     gl_PointSize=clamp(sparkSize*pixels*35./max(1.,-mv.z)*(1.+audio*.045),1.,94.);
     gl_Position=projectionMatrix*mv;
   }
@@ -158,13 +158,18 @@ const Hx = `
   varying float vBurst;
   void main(){
     vec2 p=gl_PointCoord*2.-1.;
-    float r=length(p);
-    float core=exp(-r*r*mix(44.,16.,vBurst));
-    float halo=exp(-r*r*mix(9.,6.4,vBurst))*(1.-smoothstep(.57,1.,r));
-    float glint=exp(-abs(p.x)*36.-abs(p.y)*6.)+exp(-abs(p.y)*41.-abs(p.x)*6.);
-    float brightness=halo*(.66+.17*vBurst)+core*.82+glint*vKind*.64;
-    if(brightness<.015)discard;
-    gl_FragColor=vec4(vColor+core*.67,brightness);
+    float r2=dot(p,p);
+    // Keep subpixel lights stable and let the halo inherit the source hue.
+    float footprint=dot(dFdx(p),dFdx(p));
+    float variance=mix(.027,.044,vBurst)+.12*footprint;
+    float core=exp(-r2/variance);
+    float halo=(1.-smoothstep(.32,1.,r2))/(1.+18.*r2);
+    float glint=exp(-abs(p.x)*40.-abs(p.y)*7.)+exp(-abs(p.y)*46.-abs(p.x)*7.);
+    float brightness=core*.92+halo*.34+glint*vKind*.24;
+    if(brightness<.004)discard;
+    float peak=max(vColor.r,max(vColor.g,vColor.b));
+    vec3 tint=mix(vColor,vec3(peak),.16*core);
+    gl_FragColor=vec4(tint,brightness);
     #include <colorspace_fragment>
   }
 `;
