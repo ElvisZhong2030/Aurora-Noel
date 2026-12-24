@@ -30,7 +30,11 @@ export function createMusic(notify, onError = () => {}) {
     freq = new Uint8Array(analyser.frequencyBinCount);
     media = new Audio();
     media.crossOrigin = 'anonymous';
-    media.loop = true;
+    media.onended = () => {
+      if (!media.ended) return;
+      playing = loading = false;
+      send();
+    };
     const gain = ctx.createGain();
     gain.gain.value = .34;
     ctx.createMediaElementSource(media).connect(gain);
@@ -51,6 +55,7 @@ export function createMusic(notify, onError = () => {}) {
 
   function load(song, src) {
     media.pause();
+    media.loop = song.filename !== 'santa-tell-me';
     media.src = src;
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = src.startsWith('blob:') ? src : null;
@@ -156,6 +161,7 @@ export function createMusic(notify, onError = () => {}) {
       request++;
       if (!media) return;
       media.onerror = null;
+      media.onended = null;
       media.pause();
       media.removeAttribute('src');
       media.load();
