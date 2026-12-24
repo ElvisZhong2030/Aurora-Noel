@@ -39,7 +39,7 @@ export function GuideBooklet({topics, onDismiss, introductory}) {
                   <dt>鼠标 / 触屏</dt>
                   <dd>{pointer.map(([, instruction]) => instruction).join('，')}</dd>
                 </div>
-                <div><dt>手势</dt><dd>{gesture[1]}</dd></div>
+                {gesture&&<div><dt>手势</dt><dd>{gesture[1]}</dd></div>}
               </dl>
             </section>
           ))}

@@ -143,10 +143,10 @@ for(let n=1;n<=4;n++){
   pose[4]=toPoint(.48,.57);
   for(let i=n;i<4;i++) pose[8+i*4].y=.59;
   const results=[0,55,110,170,240,290,350].map(t=>read(pose,pose,t));
-  assert.deepEqual(results.map(f=>f.weatherNumber),[0,0,0,0,n,0,0]);
+  assert.ok(results.every(f=>!('weatherNumber' in f) && !('heldNumber' in f)));
   assert.ok(results.every(f=>!f.spreading && !f.pinched));
 }
-console.log('Passed downward steering and four debounced weather gestures.');
+console.log('Passed downward steering and neutral finger counts.');
 
 const spread = createGestureFilter(), opened = hand(1);
 spread(opened,opened,0);

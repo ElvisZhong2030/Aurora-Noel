@@ -40,9 +40,7 @@ function fingerExtension(hand, base) {
 
 export function createGestureFilter() {
   let pinch, open, closed, point, lastSeen, missing, palmAnchor, spreading;
-  let candidate, since, frames, confirmed;
   const reset = () => {
-    candidate = confirmed = frames = 0;
     pinch = hold(60, 60);
     open = hold(60, 60);
     closed = hold(120, 60, 3);
@@ -58,12 +56,11 @@ export function createGestureFilter() {
     if (!image?.length) {
       missing = true;
       palmAnchor = null;
-      candidate = frames = 0;
       if (now - lastSeen >= lossTimeout) reset();
       else { pinch.interrupt(); open.interrupt(); closed.interrupt(); }
       return {
         visible: Boolean(point), x: point?.x ?? 0.5, y: point?.y ?? 0.5,
-        pinched: pinch.active, palm: open.active, spreading, fist: closed.active, weatherNumber: 0,
+        pinched: pinch.active, palm: open.active, spreading, fist: closed.active,
         steering: false, turnRadians: 0, tiltRadians: 0,
       };
     }
@@ -99,18 +96,6 @@ export function createGestureFilter() {
     const thumbIn = Math.min(...[5,9,13,17].map(i=>distance(hand[4],hand[i]))) < .53*width &&
       distance(hand[4],hand[17]) < 1.09*width;
     const openPose = extendedPalm && !thumbIn && ratio > .60;
-    const digits = extension.every(level=>level!==1) && !pinched && !fist && ratio>.46 &&
-      (straight<4 || thumbIn) ? straight : 0;
-    if (digits!==candidate || now-lastSeen>200) {
-      candidate=digits;
-      since=now;
-      frames=0;
-    }
-    frames++;
-    if (!digits && now-since>100) confirmed=0;
-    const stable = digits && frames>=3 && now-since>=230;
-    const weatherNumber = stable && confirmed!==digits ? digits : 0;
-    if (weatherNumber) confirmed=weatherNumber;
     const palm = open.update(openPose, now);
     // Open palm starts the burst. Pinching and releasing a photo are independent.
     if (fist) spreading = false;
@@ -153,6 +138,6 @@ export function createGestureFilter() {
     }
     lastSeen = now;
     return { visible: true, ...point, pinched, palm: !pinched && palm, spreading, fist: !pinched && fist,
-      weatherNumber, heldNumber: stable ? digits : 0, steering, turnRadians, tiltRadians };
+      steering, turnRadians, tiltRadians };
   };
 }

@@ -28,5 +28,3 @@ footer{position:absolute;bottom:0;left:var(--edge);right:var(--edge);height:48px
 }
 @media(max-width:425px){.brand small{display:none}.brand>span:last-child{font-size:12px;letter-spacing:.05em}.compass{width:68px}}
 @media(max-height:490px) and (min-width:701px){.christmas-clock{top:60px}}
-
-.cam-gesture-tip{padding:0 8px 7px;text-align:center;color:#e2cfaa;font-size:11px;line-height:1.4}@media(max-width:700px){.cam-gesture-tip{font-size:10px;padding:0 3px 5px}}

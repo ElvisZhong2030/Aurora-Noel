@@ -5,7 +5,7 @@ import {christmasTracks} from './music-tracks.js';
 import {initialLocalTrack,playlist} from './preloaded-music.js';
 import {startHands} from './hands.js';
 import {defaults} from './tree.js';
-import {defaultWeather, weatherPresets, weatherByNumber} from './weather.js';
+import {defaultWeather, weatherPresets} from './weather.js';
 import {Icon} from './Icons.jsx';
 import {Cover} from './Cover.jsx';
 import {Prelude} from './Prelude.jsx';
@@ -36,12 +36,11 @@ const guideTopics=[
   {
     title:'礼物与天气', icon:'gift',
     pointer:[['落下礼物','右键落礼'],['切换天气','在布置中切换天气']],
-    gesture:['切换天气','收起拇指，保持手势片刻。1 极光夜、2 晴夜、3 降雪、4 薄雾'],
   },
 ];
 const guideGroups=[
   ['鼠标与触屏','mouse',guideTopics.flatMap(topic=>topic.pointer)],
-  ['摄像头手势','hand',guideTopics.map(topic=>topic.gesture)],
+  ['摄像头手势','hand',guideTopics.map(topic=>topic.gesture).filter(Boolean)],
 ];
 const emptyHand={visible:false,pinched:false,palm:false,fist:false};
 function Button({icon,label,onClick,className='',...rest}){return <button className={'icon-btn '+className} title={label} aria-label={label} onClick={onClick} {...rest}><Icon name={icon}/></button>;}
@@ -88,7 +87,6 @@ export default function App(){
     const ctrl=new AbortController();camSession.current=ctrl;setCam('loading');setStatus('正在连接摄像头');
     try{await startHands(video.current,{signal:ctrl.signal,onStatus:s=>{if(!ctrl.signal.aborted)setStatus(s);},onError:e=>{if(!ctrl.signal.aborted){stopCamera();msg(e.message);}},onFrame:f=>{
       if(ctrl.signal.aborted)return;
-      if(f.weatherNumber)setWeather(weatherByNumber[f.weatherNumber]);
       return stage.current?.hand(f);
     }});
       if(!ctrl.signal.aborted)setCam('on');
@@ -169,7 +167,7 @@ export default function App(){
           <legend>天气</legend>
           <div>
             {Object.entries(weatherPresets).map(([id,preset])=>
-              <button key={id} type="button" aria-pressed={weather===id} onClick={()=>setWeather(id)}>{weatherByNumber.indexOf(id)} {preset.label}</button>
+              <button key={id} type="button" aria-pressed={weather===id} onClick={()=>setWeather(id)}>{preset.label}</button>
             )}
           </div>
         </fieldset>
@@ -249,7 +247,6 @@ export default function App(){
       {cam!=='on'&&<button className="cam-start" onClick={camera} disabled={!ready}><Icon name="hand" size={24}/>{cam==='loading'?'取消连接':'启用摄像头'}</button>}
       {cam==='on'&&<button className="cam-stop" onClick={stopCamera}>关闭</button>}</div>
       <div className="cam-status"><i/>{status}</div>
-      {!fold&&<div className="cam-gesture-tip">1 极光夜 · 2 晴夜<br/>3 降雪 · 4 薄雾</div>}
     </section>
     <footer><div className="status"><i/>{ready?'场景实时渲染':fatal?'场景未启动':'正在点亮星光'}</div><div className="hints"><span><Icon name="orbit"/>拖动旋转</span><span><Icon name="zoom"/>滚轮 / 双指缩放</span><span><Icon name="spark"/>右键落礼 · 左键按住绽放</span></div><div className="signature">AURORA NOËL</div></footer>
     {notice&&<div role="status" className="toast">{notice}</div>}
