@@ -34,7 +34,8 @@ const vertexShader = `
       if(t>=0. && t<riseTime){
         float travel=1.-pow(1.-t/riseTime,1.42);
         point.y=mix(.24,center.y,travel)-.12*trail*trail;
-        point.x+=(.003*sin(14.*travel)+.025*(seed-.5)*trail)*sin(3.14159*travel)/aspect;
+        // Keep the rocket directly below the burst. Only older embers drift.
+        point.x+=.008*(seed-.5)*trail*smoothstep(.04,.32,trail)/aspect;
         vAlpha=exp(-trail*6.)*smoothstep(0.,.045,t);
         size=3.+8.*exp(-trail*72.);
         vLight+=vec3(.45,.35,.45)*exp(-trail*12.);
