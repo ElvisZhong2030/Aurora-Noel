@@ -126,9 +126,15 @@ export function createStage(canvas,music,onHeading,onGift){
     camera.position.set(Math.sin(angle)*radius,T.MathUtils.lerp(23.6,entrance.position.y,travel),Math.cos(angle)*radius);
     return 1-progress;
   }
+  const frameInterval=1000/60;
+  let nextFrame=0;
   function animate(ms){
     frameId=requestAnimationFrame(animate);
-    if(document.hidden){before=0;return;}
+    if(document.hidden){before=nextFrame=0;return;}
+    // Carry fractional refresh intervals forward on 90/144 Hz displays.
+    if(ms+.5<nextFrame)return;
+    if(!nextFrame || ms-nextFrame>=frameInterval)nextFrame=ms;
+    nextFrame+=frameInterval;
     const dt=before?Math.min(.14,Math.max(0,(ms-before)/1000)):1/60;before=ms;elapsed+=dt;
     const forming=animateEntrance(ms);
     animateWeather(dt);
